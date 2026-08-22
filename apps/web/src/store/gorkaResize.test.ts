@@ -1,0 +1,152 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync, existsSync } from 'node:fs';
+import { useScene } from './sceneStore';
+import { jointGripPoint, rotateLocal } from '../engine/snapping';
+import { worldAabb } from '../three/dimsGeometry';
+import { dist } from '../engine/math';
+import { JOINT_DEFS } from '../engine/constants';
+import type { Joint, Panel } from '../engine/types';
+
+const gorkaData = () => {
+  const path = ['../../apps/backend/data/library.json', '../../../apps/backend/data/library.json'].find(existsSync)!;
+  const lib = JSON.parse(readFileSync(path, 'utf-8')) as { name: string; panels: unknown[]; joints: unknown[] }[];
+  const item = lib.find((x) => x.name === 'Стеллаж Горка 4х4');
+  if (!item) throw new Error('Стеллаж Горка 4х4 not found in library.json');
+  return { panels: item.panels, joints: item.joints };
+};
+
+const hostGripOnEdge = (j: Joint) => {
+  const hostId = j.hostEdgeKey.split(':')[0];
+  const host = useScene.getState().panels[hostId];
+  if (!host) return Infinity;
+  const grip = jointGripPoint(j, host);
+  const def = JOINT_DEFS[j.type];
+  const hostSlot = def.slots.find((s) => s.id === def.hostSlotId)!;
+  const snap = rotateLocal(j.rotation, hostSlot.snapPoint);
+  return dist(grip, { x: j.position.x + snap.x, y: j.position.y + snap.y, z: j.position.z + snap.z });
+};
+
+const size = (id: string) => {
+  const p = useScene.getState().panels[id];
+  return `${p.actual.length}x${p.actual.width}`;
+};
+
+const allGripsOk = () => {
+  for (const j of Object.values(useScene.getState().joints)) {
+    if (hostGripOnEdge(j) > 0.5) return false;
+  }
+  return true;
+};
+
+describe('Стеллаж Горка 4х4 (из библиотеки)', () => {
+  it('загрузка не ломает привязку', () => {
+    const s = useScene.getState();
+    s.clearAll();
+    s.loadFromFile(gorkaData() as never);
+    expect(allGripsOk()).toBe(true);
+    const a = worldAabb(useScene.getState().panels)!;
+    expect(a.max.x - a.min.x).toBeGreaterThan(1500);
+  });
+
+  it('ресайз длины p102 меняет только полки колонны X=-780 (p75/p118/p127)', () => {
+    const s = useScene.getState();
+    s.clearAll();
+    s.loadFromFile(gorkaData() as never);
+    expect(size('p102')).toBe('400x400');
+
+    useScene.getState().resizePanel('p102', 500, 400);
+    const st = useScene.getState();
+    // сама панель и колонна X=-780
+    expect(st.panels['p102'].actual).toEqual({ length: 500, width: 400 });
+    expect(st.panels['p75'].actual).toEqual({ length: 500, width: 400 });
+    expect(st.panels['p118'].actual).toEqual({ length: 500, width: 400 });
+    expect(st.panels['p127'].actual).toEqual({ length: 500, width: 400 });
+    // другие горизонтальные панели НЕ меняются
+    for (const id of ['p68', 'p79', 'p83', 'p90', 'p99', 'p104', 'p120', 'p116', 'p129', 'p135']) {
+      expect(st.panels[id].actual.length, id).toBe(400);
+    }
+    // гости X-крепежей p102 (p104/p103) не меняют размер
+    expect(st.panels['p104'].actual).toEqual({ length: 400, width: 400 });
+    expect(st.panels['p103'].actual).toEqual({ length: 400, width: 400 });
+    expect(allGripsOk()).toBe(true);
+  });
+
+  it('повторный ресайз p102 (400→500→400) возвращает всё на место', () => {
+    const s = useScene.getState();
+    s.clearAll();
+    s.loadFromFile(gorkaData() as never);
+    const before = Object.values(useScene.getState().panels).map((p: Panel) => ({
+      id: p.id,
+      pos: { ...p.position },
+      len: p.actual.length,
+      wid: p.actual.width,
+    }));
+
+    useScene.getState().resizePanel('p102', 500, 400);
+    expect(allGripsOk()).toBe(true);
+    useScene.getState().resizePanel('p102', 400, 400);
+    expect(allGripsOk()).toBe(true);
+
+    const after = useScene.getState().panels;
+    for (const b of before) {
+      const p = after[b.id];
+      expect(p.actual.length, `len ${b.id}`).toBe(b.len);
+      expect(p.actual.width, `wid ${b.id}`).toBe(b.wid);
+      expect(dist(p.position, b.pos), `pos ${b.id}`).toBeLessThan(1);
+    }
+  });
+
+  it('ресайз длины стенки p103 тянет ярус y=653 (p105/p101/p100), стенки других ярусов не меняют длину', () => {
+    const s = useScene.getState();
+    s.clearAll();
+    s.loadFromFile(gorkaData() as never);
+    // p103 — вертикальная стенка на ярусе y=653; p76 (y=223), p117 (y=1083), p128 (y=1513) —
+    // та же колонна X=-565, но другие ярусы
+    expect(size('p103')).toBe('400x400');
+    const p117YBefore = useScene.getState().panels['p117'].position.y;
+    const p128YBefore = useScene.getState().panels['p128'].position.y;
+
+    useScene.getState().resizePanel('p103', 500, 400);
+    const st = useScene.getState();
+    // сама панель и весь ярус y=653
+    expect(st.panels['p103'].actual).toEqual({ length: 500, width: 400 });
+    expect(st.panels['p105'].actual).toEqual({ length: 500, width: 400 });
+    expect(st.panels['p101'].actual).toEqual({ length: 500, width: 400 });
+    expect(st.panels['p100'].actual).toEqual({ length: 500, width: 400 });
+    // другие ярусы той же колонны не меняют размер
+    for (const id of ['p76', 'p117', 'p128']) {
+      expect(st.panels[id].actual.length, `len ${id}`).toBe(400);
+      expect(st.panels[id].actual.width, `wid ${id}`).toBe(400);
+    }
+    // p117/p128 (продолжения p103 вверх через X-крепежи) сместились вверх на Δ=100
+    expect(st.panels['p117'].position.y - p117YBefore).toBeCloseTo(100, 1);
+    expect(st.panels['p128'].position.y - p128YBefore).toBeCloseTo(100, 1);
+    // крепежи остались на рёбрах — «отрыва» нет
+    expect(allGripsOk()).toBe(true);
+  });
+
+  it('повторный ресайз стенки p103 (400→500→400) возвращает всё на место', () => {
+    const s = useScene.getState();
+    s.clearAll();
+    s.loadFromFile(gorkaData() as never);
+    const before = Object.values(useScene.getState().panels).map((p: Panel) => ({
+      id: p.id,
+      pos: { ...p.position },
+      len: p.actual.length,
+      wid: p.actual.width,
+    }));
+
+    useScene.getState().resizePanel('p103', 500, 400);
+    expect(allGripsOk()).toBe(true);
+    useScene.getState().resizePanel('p103', 400, 400);
+    expect(allGripsOk()).toBe(true);
+
+    const after = useScene.getState().panels;
+    for (const b of before) {
+      const p = after[b.id];
+      expect(p.actual.length, `len ${b.id}`).toBe(b.len);
+      expect(p.actual.width, `wid ${b.id}`).toBe(b.wid);
+      expect(dist(p.position, b.pos), `pos ${b.id}`).toBeLessThan(1);
+    }
+  });
+});

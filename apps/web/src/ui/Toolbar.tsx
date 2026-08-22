@@ -1,0 +1,179 @@
+import { useRef } from 'react';
+import { useScene } from '../store/sceneStore';
+import { useUi } from '../store/uiStore';
+import { buildCutList } from '../engine/cost';
+import { buildAssembly } from '../engine/assembly';
+import { SHEET } from '../engine/constants';
+
+/** Иконка бренда — переплетённая лента (из фирменного стиля Simple) */
+function BrandMark({ size = 24 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={(size * 242) / 298}
+      viewBox="0 0 298 242"
+      aria-hidden="true"
+      style={{ flexShrink: 0 }}
+    >
+      <defs>
+        <linearGradient id="sm-acc" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#FECC00" />
+          <stop offset="1" stopColor="#EF7F1A" />
+        </linearGradient>
+        <linearGradient id="sm-vio" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#9089B0" />
+          <stop offset="1" stopColor="#5F5D6B" />
+        </linearGradient>
+      </defs>
+      {/* жёлто-оранжевое кольцо (нижний виток) */}
+      <path
+        fill="url(#sm-vio)"
+        d="M207 158l-71 71c-5 5 -14 9 -24 10 -9 1 -20 -3 -29 -9l-73 -73c-5 -5 -7 -11 -7 -17 0 -6 2 -13 7 -17l14 -14 63 63c3 3 9 5 16 5 6 0 12 -1 16 -4l50 -50 9 -9c5 -5 13 -8 20 -8 6 0 13 2 17 7l12 13c5 5 7 12 7 18 0 6 -2 12 -7 17z"
+      />
+      {/* фиолетово-серое кольцо (верхний виток) */}
+      <path
+        fill="url(#sm-acc)"
+        d="M91 84l71 -71c5 -5 14 -8 24 -10 9 -1 20 3 29 9l73 73c5 5 7 11 7 17 0 6 -2 12 -7 17l-14 14 -63 -63c-3 -3 -9 -5 -16 -5 -6 0 -12 1 -16 4l-50 50 -9 9c-5 5 -13 7 -20 7 -6 0 -13 -1 -17 -7l-12 -12c-5 -5 -7 -12 -7 -18 0 -6 2 -13 7 -18z"
+      />
+    </svg>
+  );
+}
+
+export function Toolbar() {
+  const panels = useScene((s) => s.panels);
+  const joints = useScene((s) => s.joints);
+  const saveToFile = useScene((s) => s.saveToFile);
+  const loadFromFile = useScene((s) => s.loadFromFile);
+  const setMessage = useScene((s) => s.setMessage);
+  const undo = useScene((s) => s.undo);
+  const redo = useScene((s) => s.redo);
+  const canUndo = useScene((s) => s.past.length > 0);
+  const canRedo = useScene((s) => s.future.length > 0);
+  const dimsVisible = useUi((s) => s.dimsVisible);
+  const setDimsVisible = useUi((s) => s.setDimsVisible);
+  const setLibraryOpen = useUi((s) => s.setLibraryOpen);
+  const ui = useUi();
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const generateCutlist = async () => {
+    const cutPanels = buildCutList(Object.values(panels));
+    if (!cutPanels.length) {
+      setMessage('Сцена пуста — добавьте панели');
+      return;
+    }
+    ui.setCutlistLoading(true);
+    ui.setCutlistOpen(true);
+    try {
+      const res = await fetch('/api/v1/cutlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sheet: SHEET, panels: cutPanels }),
+      });
+      const data = await res.json();
+      ui.setCutlistData(data);
+    } catch (e) {
+      ui.setCutlistData({
+        totalSheets: 0,
+        usage: 0,
+        waste: 0,
+        svg: '',
+        sheets: [],
+        error: 'Бэкенд недоступен. Запустите FastAPI: uvicorn app.main:app (порт 8000)',
+      });
+    }
+    ui.setCutlistLoading(false);
+  };
+
+  const generateInstructions = async () => {
+    const { steps } = buildAssembly(Object.values(panels), joints);
+    if (!steps.length) {
+      setMessage('Нет соединений — нечего собирать');
+      return;
+    }
+    ui.setInstructionsOpen(true);
+    ui.setInstructionsText(steps.map((s) => s.text));
+    ui.setInstructionsLoading(true);
+    try {
+      const res = await fetch('/api/v1/instructions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          panels: Object.values(panels),
+          joints: Object.values(joints),
+        }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'инструкция-по-сборке.pdf';
+      a.click();
+      URL.revokeObjectURL(url);
+      setMessage('PDF-инструкция сформирована');
+    } catch (e) {
+      setMessage('PDF недоступен (бэкенд выключен) — показаны текстовые шаги');
+    }
+    ui.setInstructionsLoading(false);
+  };
+
+  return (
+    <div className="toolbar">
+      <span className="brand">
+        <BrandMark />
+        <span className="brand-text">
+          <span className="brand-name">SIMPLE</span>
+          <span className="brand-sub">конструктор модульной мебели</span>
+        </span>
+      </span>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <button className="btn" disabled={!canUndo} onClick={undo} title="Ctrl+Z">
+          Отменить
+        </button>
+        <button className="btn" disabled={!canRedo} onClick={redo} title="Ctrl+Shift+Z / Ctrl+Y">
+          Повторить
+        </button>
+        <button
+          className={dimsVisible ? 'btn on' : 'btn'}
+          onClick={() => setDimsVisible(!dimsVisible)}
+          title="Показать/скрыть габаритные размеры (ЕСКД)"
+        >
+          Размеры (ЕСКД)
+        </button>
+        <button className="btn primary" onClick={generateCutlist}>
+          Сгенерировать раскладку
+        </button>
+        <button className="btn primary" onClick={generateInstructions}>
+          Инструкция по сборке
+        </button>
+        <button className="btn" onClick={() => setLibraryOpen(true)}>
+          Библиотека изделий
+        </button>
+        <button className="btn" onClick={saveToFile}>
+          Сохранить
+        </button>
+        <button className="btn" onClick={() => fileRef.current?.click()}>
+          Загрузить
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json"
+          style={{ display: 'none' }}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            f.text()
+              .then((t) => JSON.parse(t))
+              .then((data) => {
+                loadFromFile(data);
+                setMessage('Проект загружен');
+              })
+              .catch(() => setMessage('Не удалось прочитать файл'));
+            e.target.value = '';
+          }}
+        />
+      </div>
+    </div>
+  );
+}

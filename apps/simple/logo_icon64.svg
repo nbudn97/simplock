@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- Creator: CorelDRAW 2019 (64-Bit) -->
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="64px" height="52px" version="1.1" style="shape-rendering:geometricPrecision; text-rendering:geometricPrecision; image-rendering:optimizeQuality; fill-rule:evenodd; clip-rule:evenodd"
+viewBox="0 0 392 318"
+ xmlns:xlink="http://www.w3.org/1999/xlink">
+ <defs>
+  <style type="text/css">
+   <![CDATA[
+    .fil2 {fill:url(#id0)}
+    .fil3 {fill:url(#id1)}
+    .fil0 {fill:url(#id2)}
+    .fil1 {fill:url(#id3)}
+   ]]>
+  </style>
+  <radialGradient id="id0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(-1.11714 -0.855185 0.76776 -1.35987 670 640)" cx="367" cy="138" r="87" fx="367" fy="138">
+   <stop offset="0" style="stop-opacity:1; stop-color:#9089B0"/>
+   <stop offset="1" style="stop-opacity:1; stop-color:#5E5971"/>
+  </radialGradient>
+  <radialGradient id="id1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(-1.46678 0.734337 -1.23044 -1.27131 711 -60)" cx="260" cy="58" r="103" fx="260" fy="58">
+   <stop offset="0" style="stop-opacity:1; stop-color:#9089B0"/>
+   <stop offset="1" style="stop-opacity:1; stop-color:#5F5D6B"/>
+  </radialGradient>
+  <radialGradient id="id2" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1.47346 1.1108 -0.838372 1.11568 139 -49)" cx="25" cy="180" r="79" fx="25" fy="180">
+   <stop offset="0" style="stop-opacity:1; stop-color:#FECC00"/>
+   <stop offset="1" style="stop-opacity:1; stop-color:#EF7F1A"/>
+  </radialGradient>
+  <radialGradient id="id3" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1.51938 -0.694329 0.694307 1.51932 -250 -53)" xlink:href="#id2" cx="124" cy="267" r="86" fx="124" fy="267">
+  </radialGradient>
+ </defs>
+ <g id="Слой_x0020_1">
+  <metadata id="CorelCorpID_0Corel-Layer"/>
+  <g id="_2233030877440">
+   <path class="fil0" d="M273 208l-94 94c-1,0 -1,1 -1,1 -7,7 -19,14 -31,15 -13,2 -27,-1 -39,-12 -1,-1 -2,-1 -2,-2l-1 0 -96 -96 0 0c-6,-6 -9,-15 -9,-23 0,-8 3,-16 9,-22l0 0c7,-6 15,-9 23,-9 8,0 16,3 22,9l0 0 56 56 1 0c1,2 3,4 5,5 1,2 3,3 5,4l0 0c2,1 3,1 5,2 1,1 2,1 4,2l0 0c2,0 4,1 5,1 2,0 4,0 6,0 4,0 8,0 12,-2 4,-1 8,-3 11,-5l0 0c1,-1 2,-2 3,-2 1,-1 2,-2 3,-3l58 -58 0 0 0 0 0 0c6,-6 14,-9 22,-9 9,0 17,3 23,9l0 0 0 0 0 0c6,6 9,14 9,23 0,8 -3,16 -9,22l0 0z"/>
+   <path class="fil1" d="M273 208l-94 94c-1,0 -1,1 -1,1 -7,7 -19,14 -31,15 -13,2 -27,-1 -39,-12 -1,-1 -2,-1 -2,-2l-1 0 -28 -28c23,17 41,-1 55,-15l48 -50 48 -48 0 0 0 0 0 0c6,-6 14,-9 22,-9 9,0 17,3 23,9l0 0 0 0 0 0c6,6 9,14 9,23 0,8 -3,16 -9,22l0 0z"/>
+   <path class="fil2" d="M119 110l94 -93c1,-1 1,-1 1,-2 7,-7 18,-13 31,-15 13,-1 27,2 39,12 1,1 2,2 2,2l1 0 96 97 0 0c6,6 9,14 9,22 0,8 -3,16 -9,23l0 0c-7,6 -15,9 -23,9 -8,0 -16,-3 -22,-9l0 0 -56 -57 -1 0c-1,-2 -3,-3 -5,-5 -2,-1 -3,-3 -5,-4l-1 0c-1,0 -2,-1 -4,-2 -1,0 -2,-1 -4,-1l0 0c-2,-1 -4,-1 -5,-1 -2,-1 -4,-1 -6,-1 -4,0 -8,1 -12,2 -4,1 -8,3 -11,6l0 0c-1,0 -2,1 -3,2 -1,1 -2,1 -3,2l-58 58 0 0 0 0 0 0c-6,7 -14,10 -22,10 -9,0 -17,-3 -23,-10l0 0 0 0 0 0c-6,-6 -9,-14 -9,-22 0,-8 3,-16 9,-23l0 0z"/>
+   <path class="fil3" d="M119 110l94 -93c1,-1 1,-1 1,-2 7,-7 18,-13 31,-15 13,-1 27,2 39,12 1,1 2,2 2,2l1 0 28 29c-23,-17 -41,1 -55,15l-48 49 -48 48 0 0 0 0 0 0c-6,7 -14,10 -22,10 -9,0 -17,-3 -23,-10l0 0 0 0 0 0c-6,-6 -9,-14 -9,-22 0,-8 3,-16 9,-23l0 0z"/>
+  </g>
+ </g>
+</svg>

@@ -1,0 +1,973 @@
+import { create } from 'zustand';
+import type { Joint, JointType, Panel, Prices, SnapCandidate, V3 } from '../engine/types';
+import { DEFAULT_PRICES, JOINT_DEFS, PANEL_CAP, JOINT_CAP, PANEL_THICKNESS } from '../engine/constants';
+import { qID, quatFromAxisAngle, quatMul, v3, mulS, add, sub, dot, lerp, clamp, dist, isParallel, rotateV, quantize } from '../engine/math';
+import { sameOrientation, panelAxes, panelEdges, panelContains } from '../engine/panelGeometry';
+import { findSnap, mountJointOnEdge, jointWorldPosition, projectJointToEdge, seatInSlot, basisForHost, jointGripPoint, rotateLocal } from '../engine/snapping';
+import { makeJoint, worldSlots } from '../engine/joints';
+
+export interface SceneSnapshot {
+  panels: Record<string, Panel>;
+  joints: Record<string, Joint>;
+  jointsByEdge: Record<string, string[]>;
+}
+
+const HISTORY_LIMIT = 50;
+let suppressHistory = false;
+
+function snapshotFrom(s: SceneState): SceneSnapshot {
+  return { panels: s.panels, joints: s.joints, jointsByEdge: s.jointsByEdge };
+}
+
+function pushHistory() {
+  if (suppressHistory) return;
+  const s = useScene.getState();
+  const past = [...s.past, snapshotFrom(s)];
+  if (past.length > HISTORY_LIMIT) past.shift();
+  useScene.setState({ past, future: [], dirty: true });
+}
+
+export interface Selection {
+  type: 'panel' | 'joint';
+  id: string;
+}
+
+export interface DragState {
+  panelId: string;
+  candidate: SnapCandidate | null;
+}
+
+interface SceneState {
+  panels: Record<string, Panel>;
+  joints: Record<string, Joint>;
+  jointsByEdge: Record<string, string[]>;
+  selection: Selection | null;
+  hovered: string | null;
+  drag: DragState | null;
+  prices: Prices;
+  version: number;
+  message: string | null;
+  nextId: number;
+  past: SceneSnapshot[];
+  future: SceneSnapshot[];
+  /** есть несохранённые в файл изменения (для предупреждения при закрытии страницы) */
+  dirty: boolean;
+
+  addPanel: (length: number, width: number, position?: V3, rotation?: { x: number; y: number; z: number; w: number }) => string;
+  removePanel: (id: string) => void;
+  removeJoint: (id: string) => void;
+  select: (sel: Selection | null) => void;
+  setHover: (id: string | null) => void;
+  setPrices: (p: Prices) => void;
+  rotatePanel: (id: string, axis: 'X' | 'Y' | 'Z') => void;
+  resizePanel: (id: string, length: number, width: number) => void;
+  movePanel: (id: string, position: V3) => void;
+  moveJoint: (id: string, position: V3) => void;
+  /** сдвиг всего изделия (панели + крепежи) на delta */
+  moveProduct: (delta: V3) => void;
+  /** поворот всего изделия на 90° вокруг центра габаритной рамки */
+  rotateProduct: (axis: 'X' | 'Y' | 'Z') => void;
+  updateDragCandidate: (panelId: string, candidate: SnapCandidate | null) => void;
+  endDrag: (panelId: string) => void;
+  applySnapCandidate: (panelId: string, candidate: SnapCandidate) => void;
+  mountJoint: (type: 'L' | 'T' | 'X', hostPanelId: string, hostEdge: number, point?: V3, viewFrom?: V3) => string | null;
+  snapIntoSlot: (panelId: string, jointId: string, slotId: string, edge: number) => void;
+  setMessage: (m: string | null) => void;
+  loadDemo: () => void;
+  clearAll: () => void;
+  saveToFile: () => void;
+  loadFromFile: (data: { panels: Panel[]; joints: Joint[]; prices?: Prices }) => void;
+  bump: () => void;
+  undo: () => void;
+  redo: () => void;
+  flipJoint: (id: string) => void;
+  /** точка отката перед началом перетаскивания (перетаскивание само не пишет историю) */
+  markHistoryPoint: () => void;
+}
+
+let idCounter = 1;
+const nextId = (prefix: string) => `${prefix}${idCounter++}`;
+
+function makeDefaultPanel(length: number, width: number): Panel {
+  const pos = v3(0, width / 2, 0);
+  return {
+    id: '',
+    actual: { length, width },
+    thickness: 16,
+    position: pos,
+    rotation: qID(),
+  };
+}
+
+export const useScene = create<SceneState>((set, get) => ({
+  panels: {},
+  joints: {},
+  jointsByEdge: {},
+  selection: null,
+  hovered: null,
+  drag: null,
+  prices: DEFAULT_PRICES,
+  version: 0,
+  message: null,
+  nextId: 1,
+  past: [],
+  future: [],
+  dirty: false,
+
+  bump: () => set((s) => ({ version: s.version + 1 })),
+
+  undo: () => {
+    const s = get();
+    if (!s.past.length) return;
+    const cur = snapshotFrom(s);
+    const prev = s.past[s.past.length - 1];
+    set({
+      ...prev,
+      past: s.past.slice(0, -1),
+      future: [...s.future, cur].slice(-HISTORY_LIMIT),
+      selection: null,
+      drag: null,
+      message: 'Отменено',
+      version: s.version + 1,
+      dirty: true,
+    });
+  },
+
+  redo: () => {
+    const s = get();
+    if (!s.future.length) return;
+    const cur = snapshotFrom(s);
+    const next = s.future[s.future.length - 1];
+    set({
+      ...next,
+      future: s.future.slice(0, -1),
+      past: [...s.past, cur].slice(-HISTORY_LIMIT),
+      selection: null,
+      drag: null,
+      message: 'Повторено',
+      version: s.version + 1,
+      dirty: true,
+    });
+  },
+
+  markHistoryPoint: () => pushHistory(),
+
+  flipJoint: (id) => {
+    const s = get();
+    const j = s.joints[id];
+    if (!j) return;
+    const hostId = j.hostEdgeKey.split(':')[0];
+    const host = s.panels[hostId];
+    if (!host) return;
+    const def = JOINT_DEFS[j.type];
+    const hostSlot = def.slots.find((x) => x.id === def.hostSlotId)!;
+    for (const sl of Object.values(j.slots)) {
+      if (sl.id !== def.hostSlotId && sl.occupiedBy) {
+        set({ message: 'Сначала отсоедините панели из пазов — крепеж разворачивается только пустым' });
+        return;
+      }
+    }
+    const edge = Number(j.hostEdgeKey.split(':')[1].slice(1)) as 0 | 1 | 2 | 3;
+    const qg = panelEdges(host)[edge];
+    if (!qg) return;
+    const u = quantize(qg.axis);
+    const slideQ = quantize(qg.slideDir);
+    const rotation = basisForHost(hostSlot, u, slideQ, -1);
+    const grip = jointGripPoint(j, host);
+    const position = sub(grip, rotateLocal(rotation, hostSlot.snapPoint));
+    pushHistory();
+    set({
+      joints: { ...s.joints, [id]: { ...j, rotation, position } },
+      version: s.version + 1,
+      message: 'Крепеж развернут зеркально',
+    });
+  },
+
+  addPanel: (length, width, position, rotation) => {
+    const s = get();
+    pushHistory();
+    const id = nextId('p');
+    const p = makeDefaultPanel(length, width);
+    p.id = id;
+
+    const insert = findFreeSlotInsert(s.joints, s.panels, p);
+    if (insert) {
+      p.position = insert.position;
+      p.rotation = insert.rotation;
+      const joints = claimSlots(s.joints, p, insert.edge);
+      set((st) => ({
+        panels: { ...st.panels, [id]: p },
+        joints,
+        version: st.version + 1,
+        message: `Новая панель вставлена в свободный паз ${insert.slotId} крепежа ${insert.jointId}`,
+      }));
+      return id;
+    }
+
+    const count = Object.keys(s.panels).length;
+    if (count >= PANEL_CAP) {
+      set({ message: `Лимит панелей (${PANEL_CAP}) — больше не отрисовываются в сцене` });
+    }
+    const spawn = v3(((count % 6) - 2.5) * 140, PANEL_THICKNESS / 2, Math.floor(count / 6) * 170);
+    p.position = position ?? spawn;
+    p.rotation = rotation ?? quatFromAxisAngle(v3(1, 0, 0), 90);
+    set((st) => ({
+      panels: { ...st.panels, [id]: p },
+      version: st.version + 1,
+      message: 'Новых панелей нет — панель размещена рядом с предыдущими',
+    }));
+    return id;
+  },
+
+  removePanel: (id) => {
+    const s = get();
+    pushHistory();
+    const jointsToRemove = new Set<string>();
+    for (const j of Object.values(s.joints)) {
+      if (j.hostEdgeKey.startsWith(`${id}:`)) jointsToRemove.add(j.id);
+      for (const slot of Object.values(j.slots)) {
+        if (slot.occupiedBy?.panelId === id) jointsToRemove.add(j.id);
+      }
+    }
+    const joints = { ...s.joints };
+    const jointsByEdge = { ...s.jointsByEdge };
+    for (const jid of jointsToRemove) {
+      const j = joints[jid];
+      delete joints[jid];
+      jointsByEdge[j.hostEdgeKey] = (jointsByEdge[j.hostEdgeKey] ?? []).filter((x) => x !== jid);
+    }
+    const panels = { ...s.panels };
+    delete panels[id];
+    set({
+      panels,
+      joints,
+      jointsByEdge,
+      selection: s.selection?.id === id ? null : s.selection,
+      hovered: s.hovered === id ? null : s.hovered,
+      drag: s.drag?.panelId === id ? null : s.drag,
+      version: s.version + 1,
+    });
+  },
+
+  removeJoint: (id) => {
+    const s = get();
+    pushHistory();
+    const j = s.joints[id];
+    if (!j) return;
+    const joints = { ...s.joints };
+    delete joints[id];
+    const jointsByEdge = { ...s.jointsByEdge };
+    jointsByEdge[j.hostEdgeKey] = (jointsByEdge[j.hostEdgeKey] ?? []).filter((x) => x !== id);
+    set({
+      joints,
+      jointsByEdge,
+      selection: s.selection?.id === id ? null : s.selection,
+      version: s.version + 1,
+    });
+  },
+
+  select: (sel) => set({ selection: sel }),
+  setHover: (id) => set({ hovered: id }),
+  setPrices: (p) => {
+    pushHistory();
+    set({ prices: p });
+  },
+  setMessage: (m) => set({ message: m }),
+
+  rotatePanel: (id, axis) => {
+    const s = get();
+    pushHistory();
+    const p = s.panels[id];
+    if (!p) return;
+    const q = quatFromAxisAngle(axis === 'X' ? v3(1, 0, 0) : axis === 'Y' ? v3(0, 1, 0) : v3(0, 0, 1), 90);
+    const rotation = quatMul(p.rotation, q);
+    const oldMin = panelMinCornerZ(p);
+    const newMin = panelMinCornerZ({ ...p, rotation });
+    const position = { ...p.position, z: p.position.z + (oldMin - newMin) };
+
+    const jointsToRemove = new Set<string>();
+    for (const j of Object.values(s.joints)) {
+      if (j.hostEdgeKey.startsWith(`${id}:`)) jointsToRemove.add(j.id);
+      for (const slot of Object.values(j.slots)) {
+        if (slot.occupiedBy?.panelId === id) jointsToRemove.add(j.id);
+      }
+    }
+    const joints = { ...s.joints };
+    const jointsByEdge = { ...s.jointsByEdge };
+    for (const jid of jointsToRemove) {
+      const j = joints[jid];
+      delete joints[jid];
+      jointsByEdge[j.hostEdgeKey] = (jointsByEdge[j.hostEdgeKey] ?? []).filter((x) => x !== jid);
+    }
+    set({
+      panels: { ...s.panels, [id]: { ...p, rotation, position } },
+      joints,
+      jointsByEdge,
+      version: s.version + 1,
+      message: jointsToRemove.size ? 'Панель повернута. Крепежи, привязанные к ней, сняты — примагнитьте панели заново.' : 'Панель повернута.',
+    });
+  },
+
+  resizePanel: (id, length, width) => {
+    const s = get();
+    const p = s.panels[id];
+    if (!p) return;
+    pushHistory();
+    const newLen = Math.max(80, length);
+    const newWid = Math.max(80, width);
+
+    // Локальная «секция»: панели той же ориентации И того же размера, центры которых
+    // совпадают минимум по двум осям (стоят в одной колонне/ряду изделия). Это
+    // обобщает правило «одинаковых панелей» на любую сборку: полки одной колонны
+    // ресайзятся вместе, а одинаковые панели в другой башне (другая координата) — нет.
+    const aligned = alignedGroup(s.panels, s.joints, p);
+
+    // Шаг A: группа той же ориентации И того же размера в пределах выровненной секции
+    // получает новые размеры (симметрично, центр не меняется). Размер — обязателен:
+    // панель-продолжение в соосном пазу (T L/R, X PX/NX) имеет ту же ориентацию, но
+    // является другой деталью — ресайзить её вместе со стенкой нельзя.
+    const panels: Record<string, Panel> = {};
+    const dirty = new Set<string>();
+    const inGroup = (x: Panel) =>
+      aligned.has(x.id) &&
+      Math.abs(x.actual.length - p.actual.length) < 1e-6 &&
+      Math.abs(x.actual.width - p.actual.width) < 1e-6;
+    for (const x of Object.values(s.panels)) {
+      panels[x.id] = inGroup(x) ? { ...x, actual: { length: newLen, width: newWid } } : x;
+      if (inGroup(x)) dirty.add(x.id);
+    }
+
+    // Шаг B: перпендикулярные панели — уравнять размер вдоль направления паза (run) каскадно
+    const visitedDim = new Set<string>();
+    while (dirty.size) {
+      const xid = dirty.values().next().value as string;
+      dirty.delete(xid);
+      if (visitedDim.has(xid)) continue;
+      visitedDim.add(xid);
+      const X = panels[xid];
+      if (!X) continue;
+      for (const j of Object.values(s.joints)) {
+        const hostId = j.hostEdgeKey.split(':')[0];
+        const members = new Set<string>([hostId]);
+        for (const slot of Object.values(j.slots)) {
+          if (slot.occupiedBy) members.add(slot.occupiedBy.panelId);
+        }
+        if (!members.has(xid)) continue;
+        const run = rotateLocal(j.rotation, v3(0, 0, 1));
+        const xDim = dimAlong(X, run);
+        for (const yid of members) {
+          if (yid === xid) continue;
+          const Y = panels[yid];
+          if (!Y) continue;
+          const yDim = dimAlong(Y, run);
+          if (Math.abs(yDim.value - xDim.value) < 1e-6) continue;
+          panels[yid] = withDim(Y, yDim.axis, xDim.value);
+          dirty.add(yid);
+        }
+      }
+    }
+
+    // Шаг C: каскад положений — пересинхронизация крепежей и пересадка гостей
+    const cascade = cascadePositions(panels, s.joints, [...visitedDim]);
+
+    const count = visitedDim.size;
+    set({
+      panels: cascade.panels,
+      joints: cascade.joints,
+      version: s.version + 1,
+      message:
+        count > 1
+          ? `Изменены размеры ${count} панелей (ориентация + соединения), крепежи и панели пересчитаны`
+          : 'Панель изменена',
+    });
+  },
+
+  movePanel: (id, position) => {
+    const s = get();
+    const p = s.panels[id];
+    if (!p) return;
+    const panels = { ...s.panels, [id]: { ...p, position } };
+    const joints = resyncJoints(s.joints, panels, id) ?? s.joints;
+    set({ panels, joints, version: s.version + 1 });
+  },
+
+  moveProduct: (delta) => {
+    const s = get();
+    if (!Object.keys(s.panels).length) return;
+    const panels: Record<string, Panel> = {};
+    for (const [id, p] of Object.entries(s.panels)) {
+      panels[id] = { ...p, position: add(p.position, delta) };
+    }
+    const joints: Record<string, Joint> = {};
+    for (const [id, j] of Object.entries(s.joints)) {
+      joints[id] = { ...j, position: add(j.position, delta) };
+    }
+    set({ panels, joints, version: s.version + 1 });
+  },
+
+  rotateProduct: (axis) => {
+    const s = get();
+    const ids = Object.keys(s.panels);
+    if (!ids.length) return;
+    pushHistory();
+    const q = quatFromAxisAngle(axis === 'X' ? v3(1, 0, 0) : axis === 'Y' ? v3(0, 1, 0) : v3(0, 0, 1), 90);
+    const c = productCenter(s.panels);
+
+    const panels: Record<string, Panel> = {};
+    for (const [id, p] of Object.entries(s.panels)) {
+      panels[id] = {
+        ...p,
+        position: add(c, rotateV(q, sub(p.position, c))),
+        rotation: quatMul(q, p.rotation),
+      };
+    }
+    let joints: Record<string, Joint> = {};
+    for (const [id, j] of Object.entries(s.joints)) {
+      joints[id] = {
+        ...j,
+        position: add(c, rotateV(q, sub(j.position, c))),
+        rotation: quatMul(q, j.rotation),
+      };
+    }
+    // устраняем дрейф float: крепежи снова на своих рёбрах
+    for (const pid of ids) {
+      const r = resyncJoints(joints, panels, pid);
+      if (r) joints = r;
+    }
+    set({ panels, joints, version: s.version + 1, message: `Изделие повернуто на 90° вокруг ${axis}` });
+  },
+
+  moveJoint: (id, position) => {
+    const s = get();
+    const j = s.joints[id];
+    if (!j) return;
+    const hostId = j.hostEdgeKey.split(':')[0];
+    const host = s.panels[hostId];
+    if (host) {
+      const pr = projectJointToEdge(j, host, position);
+      set({
+        joints: { ...s.joints, [id]: { ...j, position: pr.position, edgeT: pr.edgeT } },
+        version: s.version + 1,
+      });
+      return;
+    }
+    set({ joints: { ...s.joints, [id]: { ...j, position } }, version: s.version + 1 });
+  },
+
+  updateDragCandidate: (panelId, candidate) => {
+    set({ drag: { panelId, candidate } });
+  },
+
+  endDrag: (panelId) => {
+    const s = get();
+    if (s.drag?.panelId === panelId) {
+      set({ drag: null });
+    }
+  },
+
+  applySnapCandidate: (panelId, candidate) => {
+    const s = get();
+    const p = s.panels[panelId];
+    if (!p) return;
+
+    if (candidate.error) {
+      set({ message: candidate.error, drag: null });
+      return;
+    }
+    const seated = { ...p, position: candidate.guestPosition };
+
+    if (candidate.kind === 'reuse' && candidate.jointId && candidate.slotId) {
+      if (!s.joints[candidate.jointId]) return;
+      set({
+        joints: claimSlots(s.joints, seated, candidate.guestEdge),
+        panels: { ...s.panels, [panelId]: seated },
+        drag: null,
+        version: s.version + 1,
+      });
+      return;
+    }
+
+    if (candidate.kind === 'newJoint' && candidate.newJoint) {
+      const nj = candidate.newJoint;
+      const hostPanelId = nj.hostEdgeKey.split(':')[0];
+      const hostEdge = Number(nj.hostEdgeKey.split(':')[1].slice(1));
+      const joint = makeJoint(
+        nextId('j'),
+        nj.type,
+        nj.position,
+        nj.rotation,
+        nj.plane,
+        nj.hostEdgeKey,
+        hostPanelId,
+        hostEdge,
+        computeEdgeT(nj, s.panels[hostPanelId], hostEdge),
+      );
+      if (candidate.slotId) joint.slots[candidate.slotId].occupiedBy = { panelId, edge: candidate.guestEdge };
+
+      set({
+        joints: claimSlots({ ...s.joints, [joint.id]: joint }, seated, candidate.guestEdge),
+        jointsByEdge: {
+          ...s.jointsByEdge,
+          [nj.hostEdgeKey]: [...(s.jointsByEdge[nj.hostEdgeKey] ?? []), joint.id],
+        },
+        panels: { ...s.panels, [panelId]: seated },
+        drag: null,
+        version: s.version + 1,
+      });
+      return;
+    }
+
+    set({ drag: null });
+  },
+
+  mountJoint: (type, hostPanelId, hostEdge, point?, viewFrom?) => {
+    const s = get();
+    pushHistory();
+    const host = s.panels[hostPanelId];
+    if (!host) return null;
+    // умная сторона свободных пазов: не упираться в панели, смотреть на зрителя, иначе — вверх
+    const res = mountJointOnEdge(type, host, hostEdge, {
+      joints: s.joints,
+      jointsByEdge: s.jointsByEdge,
+    }, point, { viewFrom, panels: Object.values(s.panels) });
+    if ('error' in res) {
+      set({ message: res.error });
+      return null;
+    }
+    const m = res.joint;
+    if (Object.keys(s.joints).length >= JOINT_CAP) {
+      set({ message: `Лимит крепежей (${JOINT_CAP}) — больше не отрисовываются в сцене` });
+      return null;
+    }
+    const joint = makeJoint(
+      nextId('j'),
+      m.type,
+      m.position,
+      m.rotation,
+      m.plane,
+      m.hostEdgeKey,
+      hostPanelId,
+      hostEdge,
+      m.edgeT,
+    );
+    set({
+      joints: { ...s.joints, [joint.id]: joint },
+      jointsByEdge: {
+        ...s.jointsByEdge,
+        [m.hostEdgeKey]: [...(s.jointsByEdge[m.hostEdgeKey] ?? []), joint.id],
+      },
+      version: s.version + 1,
+      ...(m.flipReason === 'blocked'
+        ? { message: 'Крепеж развернут зеркально — с обычной стороны мешают существующие панели (F — развернуть обратно)' }
+        : {}),
+    });
+    return joint.id;
+  },
+
+  snapIntoSlot: (panelId, jointId, slotId, edge) => {
+    const s = get();
+    pushHistory();
+    const p = s.panels[panelId];
+    const j = s.joints[jointId];
+    if (!p || !j) return;
+    const seat = seatInSlot(j, slotId, p.actual.length, p.position);
+    if (!seat) return;
+    const seated = { ...p, position: seat.position, rotation: seat.rotation };
+    set({
+      joints: claimSlots(s.joints, seated, edge),
+      panels: { ...s.panels, [panelId]: seated },
+      version: s.version + 1,
+    });
+  },
+
+  // Первый шаг сборки стеллажа из PDF: полка, по два L-крепежа на каждый торец,
+  // стенки встают в свободные пазы, сверху — T-крепежи под следующий ярус.
+  loadDemo: () => {
+    const pre = snapshotFrom(get());
+    suppressHistory = true;
+    try {
+      get().clearAll();
+      const shelf = get().addPanel(500, 400);
+
+      for (const edge of [1, 3]) {
+        const eg = panelEdges(get().panels[shelf])[edge];
+        for (const t of [0.08, 0.92]) get().mountJoint('L', shelf, edge, lerp(eg.start, eg.end, t));
+      }
+
+      const walls = [get().addPanel(400, 400), get().addPanel(400, 400)];
+      for (const w of walls) {
+        const eg = panelEdges(get().panels[w])[1];
+        for (const t of [0.08, 0.92]) get().mountJoint('T', w, 1, lerp(eg.start, eg.end, t));
+      }
+    } finally {
+      suppressHistory = false;
+    }
+
+    set((st) => {
+      const past = [...st.past, pre];
+      if (past.length > HISTORY_LIMIT) past.shift();
+      return {
+        past,
+        future: [],
+        selection: null,
+        version: get().version + 1,
+        dirty: true,
+        message: 'Демо: полка + 2 стенки на L-крепежах, сверху T-крепежи под следующий ярус — жмите «+ Добавить панель».',
+      };
+    });
+  },
+
+  clearAll: () => {
+    pushHistory();
+    set({ panels: {}, joints: {}, jointsByEdge: {}, selection: null, drag: null, hovered: null, past: [], future: [], dirty: false, version: get().version + 1 });
+  },
+
+  saveToFile: () => {
+    const s = get();
+    const data = {
+      version: 1,
+      panels: Object.values(s.panels),
+      joints: Object.values(s.joints),
+      jointsByEdge: s.jointsByEdge,
+      prices: s.prices,
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'mebel-project.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    set({ dirty: false, message: 'Проект сохранён в файл' });
+  },
+
+  loadFromFile: (data) => {
+    pushHistory();
+    const panels: Record<string, Panel> = {};
+    for (const p of data.panels) panels[p.id] = p;
+    const joints: Record<string, Joint> = {};
+    for (const j of data.joints) joints[j.id] = j;
+
+    let maxId = 1;
+    for (const id of [...Object.keys(panels), ...Object.keys(joints)]) {
+      const m = /^(p|j)(\d+)$/.exec(id);
+      if (m) maxId = Math.max(maxId, +m[2]);
+    }
+    idCounter = maxId + 1;
+
+    let synced = joints;
+    for (const pid of Object.keys(panels)) {
+      const r = resyncJoints(synced, panels, pid);
+      if (r) synced = r;
+    }
+
+    const jbe: Record<string, string[]> = {};
+    for (const j of Object.values(synced)) {
+      jbe[j.hostEdgeKey] = [...(jbe[j.hostEdgeKey] ?? []), j.id];
+    }
+    set({
+      panels,
+      joints: synced,
+      jointsByEdge: jbe,
+      selection: null,
+      drag: null,
+      dirty: false,
+      version: get().version + 1,
+    });
+  },
+}));
+
+function panelMinCornerZ(p: Panel): number {
+  const { len, wid, thk } = panelAxes(p);
+  let zmin = Infinity;
+  for (const a of [-1, 1])
+    for (const b of [-1, 1])
+      for (const c of [-1, 1]) {
+        const z =
+          p.position.z +
+          len.z * a * (p.actual.length / 2) +
+          wid.z * b * (p.actual.width / 2) +
+          thk.z * c * (p.thickness / 2);
+        if (z < zmin) zmin = z;
+      }
+  return zmin;
+}
+
+function findFreeSlotInsert(
+  joints: Record<string, Joint>,
+  panels: Record<string, Panel>,
+  p: Panel,
+): { jointId: string; slotId: string; position: V3; rotation: { x: number; y: number; z: number; w: number }; edge: 1 | 3 } | null {
+  const existing = Object.values(panels).map((x) => panelAabb(x));
+  for (const jid of Object.keys(joints).sort()) {
+    const j = joints[jid];
+    const def = JOINT_DEFS[j.type];
+    for (const sd of def.slots) {
+      if (sd.id === def.hostSlotId) continue;
+      if (j.slots[sd.id]?.occupiedBy) continue;
+      // вдоль паза новая панель встаёт по центру ребра хоста, а не по центру крепежа
+      const host = panels[j.hostEdgeKey.split(':')[0]];
+      const hostEdge = host ? panelEdges(host)[Number(j.hostEdgeKey.split(':')[1].slice(1))] : null;
+      const seat = seatInSlot(j, sd.id, p.actual.length, hostEdge?.mid ?? null);
+      if (!seat) continue;
+      const cand = { ...p, position: seat.position, rotation: seat.rotation };
+      if (existing.every((e) => !aabbOverlap(e, panelAabb(cand)))) {
+        return { jointId: jid, slotId: sd.id, position: seat.position, rotation: seat.rotation, edge: 3 };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Одна панель садится сразу во все крепежи, чьи пазы она физически заняла
+ * (на торце обычно стоит два крепежа) — иначе «свободные» пазы врут.
+ */
+function claimSlots(
+  joints: Record<string, Joint>,
+  p: Panel,
+  edge: number,
+): Record<string, Joint> {
+  const thk = panelAxes(p).thk;
+  let out = joints;
+  for (const [id, j] of Object.entries(joints)) {
+    for (const ws of worldSlots(j)) {
+      const slot = j.slots[ws.def.id];
+      if (!slot || slot.occupiedBy) continue;
+      if (!isParallel(ws.normal, thk)) continue;
+      if (!panelContains(p, ws.snapPoint)) continue;
+      if (out === joints) out = { ...joints };
+      out[id] = {
+        ...out[id],
+        slots: { ...out[id].slots, [ws.def.id]: { ...slot, occupiedBy: { panelId: p.id, edge } } },
+      };
+    }
+  }
+  return out;
+}
+
+function panelAabb(p: Panel) {
+  const { len, wid, thk } = panelAxes(p);
+  let min = [Infinity, Infinity, Infinity];
+  let max = [-Infinity, -Infinity, -Infinity];
+  for (const sx of [-1, 1])
+    for (const sy of [-1, 1])
+      for (const sz of [-1, 1]) {
+        const c = {
+          x: p.position.x + len.x * sx * (p.actual.length / 2) + wid.x * sy * (p.actual.width / 2) + thk.x * sz * (p.thickness / 2),
+          y: p.position.y + len.y * sx * (p.actual.length / 2) + wid.y * sy * (p.actual.width / 2) + thk.y * sz * (p.thickness / 2),
+          z: p.position.z + len.z * sx * (p.actual.length / 2) + wid.z * sy * (p.actual.width / 2) + thk.z * sz * (p.thickness / 2),
+        };
+        for (let k = 0; k < 3; k++) {
+          const v = [c.x, c.y, c.z][k];
+          if (v < min[k]) min[k] = v;
+          if (v > max[k]) max[k] = v;
+        }
+      }
+  return { min, max };
+}
+
+function aabbOverlap(
+  a: { min: number[]; max: number[] },
+  b: { min: number[]; max: number[] },
+  tol = 2,
+): boolean {
+  for (let k = 0; k < 3; k++) {
+    const sep = Math.min(a.max[k], b.max[k]) - Math.max(a.min[k], b.min[k]);
+    if (sep <= tol) return false;
+  }
+  return true;
+}
+
+function resyncJoints(
+  joints: Record<string, Joint>,
+  panels: Record<string, Panel>,
+  panelId: string,
+): Record<string, Joint> | null {
+  const p = panels[panelId];
+  if (!p) return null;
+  let changed = false;
+  const out: Record<string, Joint> = {};
+  for (const [id, j] of Object.entries(joints)) {
+    if (j.hostEdgeKey.startsWith(`${panelId}:`)) {
+      const np = jointWorldPosition(j, p);
+      if (np.x !== j.position.x || np.y !== j.position.y || np.z !== j.position.z) {
+        out[id] = { ...j, position: np };
+        changed = true;
+        continue;
+      }
+    }
+    out[id] = j;
+  }
+  return changed ? out : null;
+}
+
+/** Какая ось панели (длина/ширина) лежит вдоль мирового направления dir. */
+function dimAlong(p: Panel, dir: V3): { axis: 'len' | 'wid'; value: number } {
+  const ax = panelAxes(p);
+  return isParallel(dir, ax.len)
+    ? { axis: 'len', value: p.actual.length }
+    : { axis: 'wid', value: p.actual.width };
+}
+
+/** Панель с новой длиной/шириной по указанной оси (позиция/поворот не меняются). */
+function withDim(p: Panel, axis: 'len' | 'wid', value: number): Panel {
+  return axis === 'len'
+    ? { ...p, actual: { ...p.actual, length: value } }
+    : { ...p, actual: { ...p.actual, width: value } };
+}
+
+/**
+ * Локальная «секция» панели: панели той же ориентации и того же размера, центры
+ * которых совпадают в плоскости панели (проекции позиций на оси длины и ширины
+ * ресайзуемой панели одинаковы, отличаться могут только вдоль оси толщины).
+ * Для полок (len∥X, wid∥Z) это одна колонна (X и Z совпадают); для вертикальных
+ * стенок (len∥Y, wid∥Z) — один ярус по высоте (Y и Z совпадают).
+ */
+function alignedGroup(panels: Record<string, Panel>, joints: Record<string, Joint>, from: Panel): Set<string> {
+  const sameSize = (x: Panel) =>
+    Math.abs(x.actual.length - from.actual.length) < 1e-6 &&
+    Math.abs(x.actual.width - from.actual.width) < 1e-6;
+  const ax = panelAxes(from);
+  const inPlane = (a: V3, b: V3) => {
+    const d = sub(a, b);
+    const tol = 2;
+    return Math.abs(dot(d, ax.len)) <= tol && Math.abs(dot(d, ax.wid)) <= tol;
+  };
+
+  const out = new Set<string>();
+  for (const [id, x] of Object.entries(panels)) {
+    if (!x) continue;
+    if (sameOrientation(x, from) && sameSize(x) && inPlane(x.position, from.position)) out.add(id);
+  }
+  return out;
+}
+
+/**
+ * Каскад положений после изменения размеров: для каждой «грязной» панели
+ * 1) сама панель пересаживается в свои пазы (её размер изменился — торцы должны
+ *    остаться в пазах крепежей, а не «просесть» в соседнюю панель);
+ * 2) пересчитываются крепежи по edgeT (на торцах смещаются на Δ/2);
+ * 3) гости этих крепежей пересаживаются в пазы (seatInSlot) и становятся
+ *    «грязными» — worklist со сходимостью: панель, чья позиция изменилась после
+ *    обработки (её пересадил хозяин), обрабатывается повторно, пока положения
+ *    не стабилизируются (с ограничением итераций против циклов).
+ */
+function cascadePositions(
+  panels: Record<string, Panel>,
+  joints: Record<string, Joint>,
+  seedIds: string[],
+): { panels: Record<string, Panel>; joints: Record<string, Joint> } {
+  let outPanels = panels;
+  let outJoints = joints;
+  const queue = [...seedIds];
+  const iterations = new Map<string, number>();
+  const MAX_ITER = 60;
+  const near = (a: V3, b: V3) =>
+    Math.abs(a.x - b.x) < 1e-4 && Math.abs(a.y - b.y) < 1e-4 && Math.abs(a.z - b.z) < 1e-4;
+
+  /** крепёж j — «обратный» для pid, если его хост сам сидит в крепеже pid (прямой цикл):
+   *  тогда панель позиционируется опорными крепежами, а обратный просто следует за хозяином */
+  const isReverse = (pid: string, j: Joint): boolean => {
+    const hostId = j.hostEdgeKey.split(':')[0];
+    for (const j2 of Object.values(outJoints)) {
+      if (!j2.hostEdgeKey.startsWith(`${pid}:`)) continue;
+      for (const slot of Object.values(j2.slots)) {
+        if (slot.occupiedBy && slot.occupiedBy.panelId === hostId) return true;
+      }
+    }
+    return false;
+  };
+
+  while (queue.length) {
+    const pid = queue.shift()!;
+    const it = (iterations.get(pid) ?? 0) + 1;
+    if (it > MAX_ITER) continue;
+    iterations.set(pid, it);
+    const p = outPanels[pid];
+    if (!p) continue;
+
+    // 1) сама панель пересаживается в пазы, где она гость (кроме «обратных» — они
+    //    следуют за своим хозяином через resyncJoints и не должны двигать панель)
+    for (const j of Object.values(outJoints)) {
+      const def = JOINT_DEFS[j.type];
+      for (const [slotId, slot] of Object.entries(j.slots)) {
+        if (slotId === def.hostSlotId) continue;
+        if (!slot.occupiedBy || slot.occupiedBy.panelId !== pid) continue;
+        if (isReverse(pid, j)) continue;
+        const seat = seatInSlot(j, slotId, p.actual.length, p.position);
+        if (!seat) continue;
+        const cur = outPanels[pid];
+        const np = { ...cur, position: seat.position, rotation: seat.rotation };
+        if (!near(np.position, cur.position)) queue.push(pid);
+        outPanels[pid] = np;
+      }
+    }
+
+    // 2) крепежи, хозяином которых является панель, следуют за её рёбрами
+    const r = resyncJoints(outJoints, outPanels, pid);
+    if (r) outJoints = r;
+
+    // 3) гости крепежей панели пересаживаются и становятся «грязными»
+    for (const [jid, j] of Object.entries(outJoints)) {
+      if (!j.hostEdgeKey.startsWith(`${pid}:`)) continue;
+      const def = JOINT_DEFS[j.type];
+      for (const [slotId, slot] of Object.entries(j.slots)) {
+        if (slotId === def.hostSlotId) continue;
+        if (!slot.occupiedBy) continue;
+        const gid = slot.occupiedBy.panelId;
+        const gp = outPanels[gid];
+        if (!gp) continue;
+        const seat = seatInSlot(j, slotId, gp.actual.length, gp.position);
+        if (!seat) continue;
+        const np = { ...gp, position: seat.position, rotation: seat.rotation };
+        if (!near(np.position, gp.position)) queue.push(gid);
+        outPanels[gid] = np;
+      }
+    }
+  }
+
+  // финальная синхронизация: все крепежи должны сидеть на рёбрах своих хозяев
+  for (const pid of Object.keys(outPanels)) {
+    const r = resyncJoints(outJoints, outPanels, pid);
+    if (r) outJoints = r;
+  }
+  return { panels: outPanels, joints: outJoints };
+}
+
+function computeEdgeT(
+  nj: { type: 'L' | 'T' | 'X'; position: V3; rotation: { x: number; y: number; z: number; w: number } },
+  hostPanel: Panel,
+  hostEdge: number,
+): number {
+  const qg = panelEdges(hostPanel)[hostEdge];
+  if (!qg) return 0;
+  const def = JOINT_DEFS[nj.type];
+  const hostSlot = def.slots.find((s) => s.id === def.hostSlotId)!;
+  const grip = add(nj.position, rotateV(nj.rotation, hostSlot.snapPoint));
+  return clamp(dist(grip, qg.start), 0, qg.length);
+}
+
+/** центр габаритной рамки всех панелей (центр вращения изделия) */
+function productCenter(panels: Record<string, Panel>): V3 {
+  let min = [Infinity, Infinity, Infinity];
+  let max = [-Infinity, -Infinity, -Infinity];
+  for (const p of Object.values(panels)) {
+    const { len, wid, thk } = panelAxes(p);
+    for (const sx of [-1, 1])
+      for (const sy of [-1, 1])
+        for (const sz of [-1, 1]) {
+          const c = [
+            p.position.x + len.x * sx * (p.actual.length / 2) + wid.x * sy * (p.actual.width / 2) + thk.x * sz * (p.thickness / 2),
+            p.position.y + len.y * sx * (p.actual.length / 2) + wid.y * sy * (p.actual.width / 2) + thk.y * sz * (p.thickness / 2),
+            p.position.z + len.z * sx * (p.actual.length / 2) + wid.z * sy * (p.actual.width / 2) + thk.z * sz * (p.thickness / 2),
+          ];
+          for (let k = 0; k < 3; k++) {
+            if (c[k] < min[k]) min[k] = c[k];
+            if (c[k] > max[k]) max[k] = c[k];
+          }
+        }
+  }
+  return v3((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2);
+}
+

@@ -1,0 +1,59 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync, existsSync } from 'node:fs';
+import { useScene } from './sceneStore';
+import { jointGripPoint, rotateLocal } from '../engine/snapping';
+import { JOINT_DEFS } from '../engine/constants';
+import { dist } from '../engine/math';
+import type { Joint } from '../engine/types';
+
+const libData = () => {
+  const path = ['../../apps/backend/data/library.json', '../../../apps/backend/data/library.json'].find(existsSync)!;
+  return JSON.parse(readFileSync(path, 'utf-8')) as { name: string; panels: unknown[]; joints: unknown[] }[];
+};
+
+const hostGripOnEdge = (j: Joint) => {
+  const hostId = j.hostEdgeKey.split(':')[0];
+  const host = useScene.getState().panels[hostId];
+  if (!host) return Infinity;
+  const grip = jointGripPoint(j, host);
+  const def = JOINT_DEFS[j.type];
+  const hostSlot = def.slots.find((s) => s.id === def.hostSlotId)!;
+  const snap = rotateLocal(j.rotation, hostSlot.snapPoint);
+  return dist(grip, { x: j.position.x + snap.x, y: j.position.y + snap.y, z: j.position.z + snap.z });
+};
+
+const worstGrip = () => {
+  let worst = 0;
+  for (const j of Object.values(useScene.getState().joints)) worst = Math.max(worst, hostGripOnEdge(j));
+  return worst;
+};
+
+describe('регрессия всех моделей библиотеки', () => {
+  const lib = libData();
+  for (const item of lib) {
+    it(`${item.name}: загрузка + ресайз стенки и полки не разваливают привязку`, () => {
+      const s = useScene.getState();
+      s.clearAll();
+      s.loadFromFile({ panels: item.panels, joints: item.joints } as never);
+      const panels = Object.values(useScene.getState().panels) as { id: string; actual: { length: number; width: number }; position: { x: number; y: number; z: number }; rotation: { x: number; y: number; z: number; w: number } }[];
+      expect(worstGrip()).toBeLessThan(0.1);
+
+      // вертикальная стенка (толщина по X) — ресайз длины
+      const wall = panels.find((p) => Math.abs(rotateLocal(p.rotation as never, { x: 1, y: 0, z: 0 }).y) < 0.1 && p.actual.length === 400 && p.position.y > 100);
+      if (wall) {
+        useScene.getState().resizePanel(wall.id, 500, 400);
+        expect(worstGrip(), `стенка ${wall.id}`).toBeLessThan(0.5);
+      }
+
+      // горизонтальная полка — ресайз длины
+      const shelf = Object.values(useScene.getState().panels).find((p) => {
+        const ax = rotateLocal(p.rotation as never, { x: 0, y: 1, z: 0 });
+        return Math.abs(ax.y) > 0.9 && p.actual.length === 400 && p.position.y < 500;
+      }) as { id: string } | undefined;
+      if (shelf) {
+        useScene.getState().resizePanel(shelf.id, 500, 400);
+        expect(worstGrip(), `полка ${shelf.id}`).toBeLessThan(0.5);
+      }
+    });
+  }
+});

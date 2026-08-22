@@ -1,0 +1,196 @@
+import { create } from 'zustand';
+import * as THREE from 'three';
+import type { JointType } from '../engine/types';
+
+interface CutlistResponse {
+  totalSheets: number;
+  usage: number;
+  waste: number;
+  svg: string;
+  sheets: unknown[];
+  error?: string;
+}
+
+export interface JointTweak {
+  rx: number;
+  ry: number;
+  rz: number;
+  ox: number;
+  oy: number;
+  oz: number;
+}
+
+export interface ConfirmState {
+  title: string;
+  text: string;
+  confirmLabel: string;
+  onConfirm: () => void;
+}
+
+export interface LibraryItem {
+  id: string;
+  name: string;
+  description: string;
+  createdAt: string;
+  panels: unknown[];
+  joints: unknown[];
+}
+
+// модели .glb уже в кадре движка — калибровка нулевая, ручки остаются на всякий случай
+const NO_TWEAK: JointTweak = { rx: 0, ry: 0, rz: 0, ox: 0, oy: 0, oz: 0 };
+
+export const DEFAULT_TWEAK: Record<JointType, JointTweak> = {
+  L: { ...NO_TWEAK },
+  T: { ...NO_TWEAK },
+  X: { ...NO_TWEAK },
+};
+
+const TWEAK_KEY = 'joint-tweaks-v3';
+const DIMS_KEY = 'dims-visible';
+
+function loadDimsVisible(): boolean {
+  try {
+    return localStorage.getItem(DIMS_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+function loadTweaks(): Record<JointType, JointTweak> {
+  try {
+    const raw = localStorage.getItem(TWEAK_KEY);
+    if (!raw) return { ...DEFAULT_TWEAK };
+    const parsed = JSON.parse(raw);
+    const out = { ...DEFAULT_TWEAK };
+    for (const t of ['L', 'T', 'X'] as JointType[]) {
+      out[t] = { ...DEFAULT_TWEAK[t], ...(parsed[t] ?? {}) };
+    }
+    return out;
+  } catch {
+    return { ...DEFAULT_TWEAK };
+  }
+}
+
+interface UiState {
+  placeMode: 'L' | 'T' | 'X' | null;
+  cutlistOpen: boolean;
+  cutlistData: CutlistResponse | null;
+  cutlistLoading: boolean;
+  instructionsOpen: boolean;
+  instructionsText: string[];
+  instructionsLoading: boolean;
+  jointTweak: Record<JointType, JointTweak>;
+  tweaksOpen: boolean;
+  confirm: ConfirmState | null;
+  dimsVisible: boolean;
+  libraryOpen: boolean;
+  libraryItems: LibraryItem[];
+  libraryLoading: boolean;
+  libraryError: string | null;
+  productMode: boolean;
+  setPlaceMode: (m: 'L' | 'T' | 'X' | null) => void;
+  setCutlistOpen: (b: boolean) => void;
+  setCutlistData: (d: CutlistResponse | null) => void;
+  setCutlistLoading: (b: boolean) => void;
+  setInstructionsOpen: (b: boolean) => void;
+  setInstructionsText: (t: string[]) => void;
+  setInstructionsLoading: (b: boolean) => void;
+  setTweaksOpen: (b: boolean) => void;
+  setJointTweak: (type: JointType, patch: Partial<JointTweak>) => void;
+  rotateJointTweak: (type: JointType, axis: 'X' | 'Y' | 'Z', sign: 1 | -1) => void;
+  resetJointTweak: (type: JointType) => void;
+  askConfirm: (title: string, text: string, onConfirm: () => void, confirmLabel?: string) => void;
+  closeConfirm: () => void;
+  setDimsVisible: (b: boolean) => void;
+  setLibraryOpen: (b: boolean) => void;
+  setLibrary: (items: LibraryItem[], error?: string | null) => void;
+  setLibraryLoading: (b: boolean) => void;
+  setLibraryError: (e: string | null) => void;
+  setProductMode: (b: boolean) => void;
+}
+
+export const useUi = create<UiState>((set, get) => ({
+  placeMode: null,
+  cutlistOpen: false,
+  cutlistData: null,
+  cutlistLoading: false,
+  instructionsOpen: false,
+  instructionsText: [],
+  instructionsLoading: false,
+  jointTweak: loadTweaks(),
+  tweaksOpen: false,
+  confirm: null,
+  dimsVisible: loadDimsVisible(),
+  libraryOpen: false,
+  libraryItems: [],
+  libraryLoading: false,
+  libraryError: null,
+  productMode: false,
+  setPlaceMode: (m) => set({ placeMode: m }),
+  setCutlistOpen: (b) => set({ cutlistOpen: b }),
+  setCutlistData: (d) => set({ cutlistData: d }),
+  setCutlistLoading: (b) => set({ cutlistLoading: b }),
+  setInstructionsOpen: (b) => set({ instructionsOpen: b }),
+  setInstructionsText: (t) => set({ instructionsText: t }),
+  setInstructionsLoading: (b) => set({ instructionsLoading: b }),
+  setTweaksOpen: (b) => set({ tweaksOpen: b }),
+
+  setJointTweak: (type, patch) => {
+    const next = { ...get().jointTweak, [type]: { ...get().jointTweak[type], ...patch } };
+    set({ jointTweak: next });
+    localStorage.setItem(TWEAK_KEY, JSON.stringify(next));
+  },
+
+  rotateJointTweak: (type, axis, sign) => {
+    const t = get().jointTweak[type];
+    const DEG = Math.PI / 180;
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(t.rx * DEG, t.ry * DEG, t.rz * DEG, 'XYZ'));
+    const axisVec = axis === 'X' ? new THREE.Vector3(1, 0, 0) : axis === 'Y' ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
+    const r = new THREE.Quaternion().setFromAxisAngle(axisVec, sign * Math.PI / 2);
+    q.premultiply(r);
+    const e = new THREE.Euler().setFromQuaternion(q, 'XYZ');
+    const next = {
+      ...get().jointTweak,
+      [type]: {
+        ...t,
+        rx: +(e.x / DEG).toFixed(2),
+        ry: +(e.y / DEG).toFixed(2),
+        rz: +(e.z / DEG).toFixed(2),
+      },
+    };
+    set({ jointTweak: next });
+    localStorage.setItem(TWEAK_KEY, JSON.stringify(next));
+  },
+
+  resetJointTweak: (type) => {
+    const next = { ...get().jointTweak, [type]: { ...DEFAULT_TWEAK[type] } };
+    set({ jointTweak: next });
+    localStorage.setItem(TWEAK_KEY, JSON.stringify(next));
+  },
+
+  askConfirm: (title, text, onConfirm, confirmLabel = 'Удалить') => {
+    set({ confirm: { title, text, confirmLabel, onConfirm } });
+  },
+
+  closeConfirm: () => set({ confirm: null }),
+
+  setDimsVisible: (b) => {
+    set({ dimsVisible: b });
+    try {
+      localStorage.setItem(DIMS_KEY, b ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  },
+
+  setLibraryOpen: (b) => set({ libraryOpen: b, libraryError: null }),
+
+  setLibrary: (items, error = null) =>
+    set({ libraryItems: items, libraryError: error, libraryLoading: false }),
+
+  setLibraryLoading: (b) => set({ libraryLoading: b }),
+
+  setLibraryError: (e) => set({ libraryError: e, libraryLoading: false }),
+
+  setProductMode: (b) => set({ productMode: b }),
+}));

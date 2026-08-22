@@ -1,0 +1,122 @@
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { OrbitControls, Grid } from '@react-three/drei';
+import { useRef } from 'react';
+import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
+import { PanelInstances } from './PanelInstances';
+import { JointInstances } from './JointInstances';
+import { SnapPreview } from './SnapPreview';
+import { PlacePreview } from './PlacePreview';
+import { DimensionsOverlay } from './DimensionsOverlay';
+import { viewportState } from './viewportState';
+import { isDragging } from './dragController';
+import { useScene } from '../store/sceneStore';
+import { useUi } from '../store/uiStore';
+
+function LiveState() {
+  const state = useThree();
+  useFrame(() => {
+    viewportState.camera = state.camera;
+    viewportState.width = state.size.width;
+    viewportState.height = state.size.height;
+    if (import.meta.env.DEV) {
+      (window as unknown as { __three?: unknown }).__three = state;
+    }
+  });
+  return null;
+}
+
+function Controls() {
+  const ref = useRef<OrbitControlsImpl>(null);
+  useFrame(() => {
+    if (ref.current) ref.current.enabled = !isDragging();
+  });
+  return (
+    <OrbitControls
+      ref={ref}
+      makeDefault
+      enableDamping
+      dampingFactor={0.12}
+      target={[0, 350, 0]}
+      minDistance={200}
+      maxDistance={6000}
+      maxPolarAngle={Math.PI * 0.55}
+    />
+  );
+}
+
+export function Viewport() {
+  const selection = useScene((s) => s.selection);
+  const placeMode = useUi((s) => s.placeMode);
+  const productMode = useUi((s) => s.productMode);
+
+  return (
+    <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
+      <Canvas
+        shadows
+        camera={{ position: [1400, 1100, -1400], fov: 45, near: 10, far: 20000 }}
+        onPointerMissed={() => useScene.getState().select(null)}
+        onCreated={(state) => {
+          if (import.meta.env.DEV) {
+            (window as unknown as { __three?: unknown }).__three = state;
+          }
+        }}
+      >
+        <color attach="background" args={['#f4f3f8']} />
+        <ambientLight intensity={0.75} />
+        <directionalLight
+          position={[2000, 2500, 1500]}
+          intensity={1.4}
+          castShadow
+          shadow-mapSize={[2048, 2048]}
+          shadow-camera-left={-2500}
+          shadow-camera-right={2500}
+          shadow-camera-top={2500}
+          shadow-camera-bottom={-2500}
+          shadow-camera-far={8000}
+        />
+        <Grid
+          position={[0, 0, 0]}
+          args={[10000, 10000]}
+          cellSize={100}
+          cellThickness={0.6}
+          cellColor="#e2dfec"
+          sectionSize={500}
+          sectionThickness={1.2}
+          sectionColor="#b9b3cf"
+          fadeDistance={9000}
+          fadeStrength={1}
+          infiniteGrid
+        />
+        <PanelInstances />
+        <JointInstances />
+        <SnapPreview />
+        <PlacePreview />
+        <LiveState />
+        <Controls />
+      </Canvas>
+      <DimensionsOverlay />
+      <div
+        style={{
+          position: 'absolute',
+          top: 10,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          background: placeMode ? 'rgba(239,127,26,0.95)' : 'rgba(67,66,66,0.85)',
+          color: '#fff',
+          padding: '6px 14px',
+          borderRadius: 8,
+          fontSize: 13,
+          pointerEvents: 'none',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {placeMode
+          ? `Кликните по ребру панели, чтобы поставить ${placeMode}-крепеж (Esc — отмена)`
+          : productMode
+            ? 'Режим изделия: перетаскивание двигает всё изделие целиком, R — повернуть на 90°. '
+            : 'Перетаскивайте панель к торцу другой панели — крепеж поставится автоматически. ' +
+              (selection ? 'Выбран объект: Del — удалить, R — повернуть.' : 'Клик по панели — выбрать.')}
+      </div>
+    </div>
+  );
+}
