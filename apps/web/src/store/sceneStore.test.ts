@@ -89,6 +89,20 @@ describe('sceneStore', () => {
     expect(minDist).toBeGreaterThan(200);
   });
 
+  it('mountJoint: крепёж, поставленный кликом, сразу занимает пазы стоящих панелей', () => {
+    const s = useScene.getState();
+    // стенка w1 и её продолжение w2: зазор 30 мм между торцами (стандартный ярус),
+    // центр w2 = верх w1 (400) + зазор (30) + полудлина (200)
+    const w1 = s.addPanel(400, 400, v3(0, 200, 0), WALL_ROT);
+    const w2 = s.addPanel(400, 400, v3(0, 630, 0), WALL_ROT);
+
+    // T на верхнем торце w1 ставится ПОСЛЕ того, как w2 уже стоит напротив паза R
+    const jid = useScene.getState().mountJoint('T', w1, 1)!;
+    const st = useScene.getState();
+    expect(st.joints[jid].slots.L.occupiedBy?.panelId).toBe(w1);
+    expect(st.joints[jid].slots.R.occupiedBy?.panelId, 'R должен заняться стоящим w2').toBe(w2);
+  });
+
   it('mountJoint places the joint at the click point on the edge', () => {
     const s = useScene.getState();
     const pid = s.addPanel(500, 400, undefined, qID());

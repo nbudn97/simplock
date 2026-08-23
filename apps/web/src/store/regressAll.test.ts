@@ -62,4 +62,26 @@ describe('регрессия всех моделей библиотеки', () =
       }
     });
   }
+
+  it('Стеллаж 2х2: ремонт при загрузке — верхние T занимают пазы стоящими p28/p22', () => {
+    const item = lib.find((i) => i.name.includes('2х2'));
+    expect(item).toBeDefined();
+    const s = useScene.getState();
+    s.clearAll();
+    s.loadFromFile({ panels: item!.panels, joints: item!.joints } as never);
+    const st = useScene.getState();
+
+    for (const jid of ['j29', 'j30']) {
+      const j = st.joints[jid];
+      expect(j, jid).toBeDefined();
+      expect(j.type).toBe('T');
+      // до фикса в сохранённой модели R/S были пусты при стоящих панелях
+      expect(j.slots.R.occupiedBy?.panelId, `${jid}.R`).toBe('p28');
+      expect(j.slots.S.occupiedBy?.panelId, `${jid}.S`).toBe('p22');
+    }
+
+    // и валидация после ремонта чистая (без конфликтных посадок)
+    const conflicts = validateScene(st.panels, st.joints).filter((i) => i.kind === 'seat-conflict');
+    expect(conflicts.map((i) => i.message)).toEqual([]);
+  });
 });

@@ -3,7 +3,7 @@ import type { Joint, JointType, Panel, Prices, SnapCandidate, V3 } from '../engi
 import { DEFAULT_PRICES, JOINT_DEFS, PANEL_CAP, JOINT_CAP, PANEL_THICKNESS } from '../engine/constants';
 import { qID, quatFromAxisAngle, quatMul, v3, mulS, add, sub, dot, lerp, clamp, dist, isParallel, rotateV, quantize } from '../engine/math';
 import { sameOrientation, panelAxes, panelEdges, panelContains } from '../engine/panelGeometry';
-import { findSnap, mountJointOnEdge, jointWorldPosition, projectJointToEdge, seatInSlot, basisForHost, currentFlip, jointGripPoint, rotateLocal } from '../engine/snapping';
+import { findSnap, mountJointOnEdge, jointWorldPosition, projectJointToEdge, seatInSlot, basisForHost, currentFlip, claimExistingPanels, jointGripPoint, rotateLocal } from '../engine/snapping';
 import { makeJoint, worldSlots } from '../engine/joints';
 
 export interface SceneSnapshot {
@@ -181,8 +181,11 @@ export const useScene = create<SceneState>((set, get) => ({
     const grip = jointGripPoint(j, host);
     const position = sub(grip, rotateLocal(rotation, hostSlot.snapPoint));
     pushHistory();
+    // после разворота свободные пазы могли встать напротив уже стоящих панелей —
+    // фиксируем честную занятость (см. claimExistingPanels)
+    const flipped = claimExistingPanels({ ...j, rotation, position }, s.panels);
     set({
-      joints: { ...s.joints, [id]: { ...j, rotation, position } },
+      joints: { ...s.joints, [id]: flipped },
       version: s.version + 1,
       message: 'Крепеж развернут зеркально',
     });
@@ -596,8 +599,12 @@ export const useScene = create<SceneState>((set, get) => ({
       hostEdge,
       m.edgeT,
     );
+    // крепёж, поставленный кликом, сразу занимает пазы панелями, уже стоящими
+    // в них вплотную к упорам (иначе инспектор показывает «свободен», а
+    // «+ Добавить панель» пробует вставить вторую панель в занятый паз)
+    const claimed = claimExistingPanels(joint, s.panels);
     set({
-      joints: { ...s.joints, [joint.id]: joint },
+      joints: { ...s.joints, [claimed.id]: claimed },
       jointsByEdge: {
         ...s.jointsByEdge,
         [m.hostEdgeKey]: [...(s.jointsByEdge[m.hostEdgeKey] ?? []), joint.id],
@@ -705,6 +712,14 @@ export const useScene = create<SceneState>((set, get) => ({
     for (const pid of Object.keys(panels)) {
       const r = resyncJoints(synced, panels, pid);
       if (r) synced = r;
+    }
+
+    // ремонт старых моделей: свободные пазы, в которых физически стоят панели,
+    // получают честные заявки (баг «Стеллаж 2х2»: j29/j30 R/S пусты при
+    // стоящих p28/p22 — крепеж ставился кликом после сборки яруса)
+    for (const [jid, j] of Object.entries(synced)) {
+      const c = claimExistingPanels(j, panels);
+      if (c !== j) synced = { ...synced, [jid]: c };
     }
 
     const jbe: Record<string, string[]> = {};

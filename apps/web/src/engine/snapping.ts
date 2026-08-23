@@ -417,3 +417,47 @@ export function seatInSlot(
     position: alongRun ? add(base, mulS(run, dot(sub(alongRun, base), run))) : base,
   };
 }
+
+/** допуск «упор внутри габарита панели» при авто-заявке свободных пазов, мм (как PROBE_TOL) */
+const CLAIM_TOL = 6;
+
+/**
+ * Занять свободные пазы крепежа панелями, которые уже физически стоят в них.
+ * Крепёж, поставленный кликом на ребро существующей сборки, создаётся только с
+ * занятым хост-пазом — соседние панели, стоящие в его свободных пазах вплотную
+ * к упорам, оставались «невидимыми» для инспектора и «+ Добавить панель»
+ * (баг модели «Стеллаж 2х2»: j29/j30 R/S). Панель считается сидящей в пазу,
+ * если её толщина параллельна нормали паза, а упор паза лежит на торцевой
+ * грани панели (внутри габарита с допуском CLAIM_TOL).
+ * Возвращает новый Joint либо тот же объект, если заявок нет.
+ */
+export function claimExistingPanels(joint: Joint, panels: Record<string, Panel>): Joint {
+  const def = JOINT_DEFS[joint.type];
+  let slots = joint.slots;
+  const hostId = joint.hostEdgeKey.split(':')[0];
+
+  for (const sd of def.slots) {
+    if (sd.id === def.hostSlotId) continue;
+    if (slots[sd.id]?.occupiedBy) continue;
+    const runW = rotateLocal(joint.rotation, sd.run);
+    const entryW = rotateLocal(joint.rotation, sd.entry);
+    const normW = cross(entryW, runW);
+    const stop = add(joint.position, rotateLocal(joint.rotation, sd.snapPoint));
+
+    for (const pid of Object.keys(panels).sort()) {
+      if (pid === hostId) continue;
+      const p = panels[pid];
+      if (!isParallel(panelAxes(p).thk, normW)) continue;
+      if (!panelContains(p, stop, CLAIM_TOL)) continue;
+      // упор должен лежать на торцевой грани (e1: +длина/2, e3: −длина/2),
+      // а не где-то внутри габарита — иначе боковая панель ошибочно «займёт» паз
+      const alongLen = dot(sub(stop, p.position), panelAxes(p).len);
+      const half = p.actual.length / 2;
+      if (Math.abs(Math.abs(alongLen) - half) > CLAIM_TOL) continue;
+      slots = { ...slots, [sd.id]: { id: sd.id, occupiedBy: { panelId: pid, edge: alongLen >= 0 ? 1 : 3 } } };
+      break; // один габаритный слот — одна панель
+    }
+  }
+
+  return slots === joint.slots ? joint : { ...joint, slots };
+}
