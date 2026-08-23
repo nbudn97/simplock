@@ -193,6 +193,10 @@ export const useScene = create<SceneState>((set, get) => ({
 
   addPanel: (length, width, position, rotation) => {
     const s = get();
+    if (Object.keys(s.panels).length >= PANEL_CAP) {
+      set({ message: `Лимит панелей (${PANEL_CAP}) достигнут — панель не добавлена` });
+      return '';
+    }
     pushHistory();
     const id = nextId('p');
     const p = makeDefaultPanel(length, width);
@@ -271,19 +275,24 @@ export const useScene = create<SceneState>((set, get) => ({
   removePanel: (id) => {
     const s = get();
     pushHistory();
-    const jointsToRemove = new Set<string>();
-    for (const j of Object.values(s.joints)) {
-      if (j.hostEdgeKey.startsWith(`${id}:`)) jointsToRemove.add(j.id);
-      for (const slot of Object.values(j.slots)) {
-        if (slot.occupiedBy?.panelId === id) jointsToRemove.add(j.id);
-      }
-    }
+    // крепежи на рёбрах панели уходят вместе с ней; крепежи, где панель была
+    // только гостем, остаются на рёбрах хозяев — снимается лишь заявка на паз
+    // (иначе удаление одной панели из X-креста уничтожало крепёж трёх других)
     const joints = { ...s.joints };
     const jointsByEdge = { ...s.jointsByEdge };
-    for (const jid of jointsToRemove) {
-      const j = joints[jid];
+    for (const [jid, j] of Object.entries(s.joints)) {
+      if (!j.hostEdgeKey.startsWith(`${id}:`)) continue;
       delete joints[jid];
       jointsByEdge[j.hostEdgeKey] = (jointsByEdge[j.hostEdgeKey] ?? []).filter((x) => x !== jid);
+    }
+    for (const [jid, j] of Object.entries(joints)) {
+      let slots: Joint['slots'] | null = null;
+      for (const [sid, slot] of Object.entries(j.slots)) {
+        if (slot.occupiedBy?.panelId !== id) continue;
+        slots = slots ?? { ...j.slots };
+        slots[sid] = { id: slot.id, occupiedBy: null };
+      }
+      if (slots) joints[jid] = { ...j, slots };
     }
     const panels = { ...s.panels };
     delete panels[id];
@@ -457,9 +466,66 @@ export const useScene = create<SceneState>((set, get) => ({
     const s = get();
     const p = s.panels[id];
     if (!p) return;
-    const panels = { ...s.panels, [id]: { ...p, position } };
-    const joints = resyncJoints(s.joints, panels, id) ?? s.joints;
-    set({ panels, joints, version: s.version + 1 });
+
+    // Кто сидел до перемещения в крепежах этой панели (и в крепежах её гостей —
+    // транзитивно), едет вместе с ней: крепёж следует за ребром, сидящая в его
+    // пазу панель — на упоре.
+    const riding = new Set<string>();
+    const hostQueue = [id];
+    const seenHosts = new Set(hostQueue);
+    while (hostQueue.length) {
+      const hid = hostQueue.shift()!;
+      for (const j of Object.values(s.joints)) {
+        if (!j.hostEdgeKey.startsWith(`${hid}:`)) continue;
+        const defJ = JOINT_DEFS[j.type];
+        for (const [slotId, slot] of Object.entries(j.slots)) {
+          if (slotId === defJ.hostSlotId || !slot.occupiedBy) continue;
+          const g = s.panels[slot.occupiedBy.panelId];
+          if (!g || !isSeatedIn(j, slotId, g)) continue;
+          riding.add(`${j.id}:${slotId}`);
+          if (!seenHosts.has(g.id)) {
+            seenHosts.add(g.id);
+            hostQueue.push(g.id);
+          }
+        }
+      }
+    }
+
+    const before: Record<string, V3> = {};
+    for (const [pid, q] of Object.entries(s.panels)) before[pid] = q.position;
+
+    // каскад от панели: её крепежи следуют за рёбрами, сидевшие гости пересаживаются
+    // (собственные гостевые заявки панели не входят в riding — панель свободно
+    // выезжает из чужих пазов; скольжение вдоль паза посадку не рвёт)
+    const cascade = cascadePositions({ ...s.panels, [id]: { ...p, position } }, s.joints, [id], riding);
+
+    // честные заявки: у панелей, которые сдвинулись, снимаются претензии на чужие
+    // пазы, где они перестали физически сидеть
+    let joints = cascade.joints;
+    for (const [jid, j] of Object.entries(joints)) {
+      const defJ = JOINT_DEFS[j.type];
+      let slots: Joint['slots'] | null = null;
+      for (const [slotId, slot] of Object.entries(j.slots)) {
+        if (slotId === defJ.hostSlotId || !slot.occupiedBy) continue;
+        const g = cascade.panels[slot.occupiedBy.panelId];
+        if (!g) continue;
+        const b = before[slot.occupiedBy.panelId];
+        const moved =
+          !b ||
+          Math.abs(b.x - g.position.x) > 1e-9 ||
+          Math.abs(b.y - g.position.y) > 1e-9 ||
+          Math.abs(b.z - g.position.z) > 1e-9;
+        if (!moved || isSeatedIn(j, slotId, g)) continue;
+        slots = slots ?? { ...j.slots };
+        slots[slotId] = { id: slot.id, occupiedBy: null };
+      }
+      if (slots) joints = { ...joints, [jid]: { ...j, slots } };
+    }
+
+    // Новые заявки перемещение само не создаёт: вернуться в паз можно снаппингом
+    // при отпускании панели (applySnapCandidate -> claimSlots).
+
+    set({ panels: cascade.panels, joints, version: s.version + 1 });
   },
 
   moveProduct: (delta) => {
@@ -593,9 +659,12 @@ export const useScene = create<SceneState>((set, get) => ({
 
   mountJoint: (type, hostPanelId, hostEdge, point?, viewFrom?) => {
     const s = get();
-    pushHistory();
     const host = s.panels[hostPanelId];
     if (!host) return null;
+    if (Object.keys(s.joints).length >= JOINT_CAP) {
+      set({ message: `Лимит крепежей (${JOINT_CAP}) — больше не отрисовываются в сцене` });
+      return null;
+    }
     // умная сторона свободных пазов: не упираться в панели, смотреть на зрителя, иначе — вверх
     const res = mountJointOnEdge(type, host, hostEdge, {
       joints: s.joints,
@@ -605,11 +674,9 @@ export const useScene = create<SceneState>((set, get) => ({
       set({ message: res.error });
       return null;
     }
+    // точка отката — только когда установка реально состоится
+    pushHistory();
     const m = res.joint;
-    if (Object.keys(s.joints).length >= JOINT_CAP) {
-      set({ message: `Лимит крепежей (${JOINT_CAP}) — больше не отрисовываются в сцене` });
-      return null;
-    }
     const joint = makeJoint(
       nextId('j'),
       m.type,

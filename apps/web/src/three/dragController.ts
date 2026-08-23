@@ -63,7 +63,6 @@ export function beginDrag(e: ThreeEvent<PointerEvent>, id: string, kind: 'panel'
     }
   }
   store.select({ type: kind, id });
-  store.markHistoryPoint();
 
   const productMode = useUi.getState().productMode;
   const dragKind: 'panel' | 'joint' | 'product' = productMode ? 'product' : kind;
