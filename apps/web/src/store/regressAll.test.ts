@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { useScene } from './sceneStore';
 import { jointGripPoint, rotateLocal } from '../engine/snapping';
+import { validateScene } from '../engine/validation';
 import { JOINT_DEFS } from '../engine/constants';
 import { dist } from '../engine/math';
 import type { Joint } from '../engine/types';
@@ -35,8 +36,13 @@ describe('регрессия всех моделей библиотеки', () =
       const s = useScene.getState();
       s.clearAll();
       s.loadFromFile({ panels: item.panels, joints: item.joints } as never);
-      const panels = Object.values(useScene.getState().panels) as { id: string; actual: { length: number; width: number }; position: { x: number; y: number; z: number }; rotation: { x: number; y: number; z: number; w: number } }[];
+      const panels = Object.values(useScene.getState().panels) as { id: string; actual: { length: number; width: number }; position: { x: number; y: number; z: number }; rotation: { x: number; y: number; w: number } }[];
       expect(worstGrip()).toBeLessThan(0.1);
+
+      // валидация сохранённой модели: ни одной конфликтной посадки
+      const st = useScene.getState();
+      const conflicts = validateScene(st.panels, st.joints).filter((i) => i.kind === 'seat-conflict');
+      expect(conflicts.map((i) => i.message), `${item.name}: ${conflicts.map((c) => c.message).join('; ')}`).toEqual([]);
 
       // вертикальная стенка (толщина по X) — ресайз длины
       const wall = panels.find((p) => Math.abs(rotateLocal(p.rotation as never, { x: 1, y: 0, z: 0 }).y) < 0.1 && p.actual.length === 400 && p.position.y > 100);

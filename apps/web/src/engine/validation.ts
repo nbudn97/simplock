@@ -1,14 +1,14 @@
 import type { Joint, Panel } from './types';
 import { JOINT_DEFS } from './constants';
-import { quatDot } from './math';
-import { seatInSlot } from './snapping';
+import { add, cross, dot, sub } from './math';
+import { rotateLocal } from './snapping';
 
 /**
  * Валидация сцены — чистые проверки поверх данных (без Three.js).
- * Предупреждает о «висящих» панелях, конфликтных посадках (панель зажата
- * крепежами с разных сторон торца — §26) и битых ссылках после загрузки файла.
- * Намеренно НЕ проверяет «крепёж без гостей»: сразу после установки крепежа
- * свободные пазы — нормальный рабочий процесс.
+ * Предупреждает о «висящих» панелях, конфликтных посадках (панель физически
+ * не может сидеть на упоре заявленного паза) и битых ссылках после загрузки
+ * файла. Намеренно НЕ проверяет «крепёж без гостей»: сразу после установки
+ * крепежа свободные пазы — нормальный рабочий процесс.
  */
 
 export type IssueLevel = 'error' | 'warn';
@@ -20,8 +20,10 @@ export interface SceneIssue {
   message: string;
 }
 
-/** порог совпадения поворотов: |quatDot| = cos(θ/2); 0.999 ≈ расхождение > 5° */
-const SEAT_ROTATION_TOL = 0.999;
+/** допуск посадки в паз, мм: вдоль входа панель обязана стоять на упоре,
+ * боковое смещение из плоскости паза допускается в пределах накопленного
+ * дрейфа сохранённых моделей (тот же порядок, что PROBE_TOL в chooseFlip) */
+const SEAT_TOL = 6;
 
 export function validateScene(panels: Record<string, Panel>, joints: Record<string, Joint>): SceneIssue[] {
   const issues: SceneIssue[] = [];
@@ -68,8 +70,14 @@ export function validateScene(panels: Record<string, Panel>, joints: Record<stri
     }
   }
 
-  // конфликтные посадки
-  const seatConflicts = new Map<string, Set<string>>(); // panelId -> крепежи с чужим базисом
+  // Конфликтные посадки: панель заявлена гостем паза, но физически не может
+  // сесть на его упор. Поворот панели НЕ проверяется: при снаппинге он
+  // сохраняется за панелью, и законные посадки отличаются от канонического
+  // базиса паза на 180° (стенка верхним торцом в подвесном крепеже под полкой).
+  // Проверяем позицию относительно упора паза: вдоль входа — +длина/2 (тело
+  // панели идёт от упора к выходу паза), вдоль нормали — 0; вдоль паза панель
+  // свободна.
+  const seatConflicts = new Map<string, Set<string>>(); // panelId -> крепежи с несовместимым упором
   for (const j of Object.values(joints)) {
     const def = JOINT_DEFS[j.type];
     for (const sd of def.slots) {
@@ -77,10 +85,16 @@ export function validateScene(panels: Record<string, Panel>, joints: Record<stri
       const occ = j.slots[sd.id]?.occupiedBy;
       if (!occ) continue;
       const p = panels[occ.panelId];
-      if (!p) continue;
-      const seat = seatInSlot(j, sd.id, p.actual.length, null);
-      if (!seat) continue;
-      if (Math.abs(quatDot(seat.rotation, p.rotation)) < SEAT_ROTATION_TOL) {
+      if (!p) continue; // битые ссылки обработаны выше
+      const runW = rotateLocal(j.rotation, sd.run);
+      const entryW = rotateLocal(j.rotation, sd.entry);
+      const normW = cross(entryW, runW);
+      const stop = add(j.position, rotateLocal(j.rotation, sd.snapPoint));
+      const rel = sub(p.position, stop);
+      const half = p.actual.length / 2;
+      const offEntry = Math.abs(dot(rel, entryW) - half);
+      const offNormal = Math.abs(dot(rel, normW));
+      if (offEntry > SEAT_TOL || offNormal > SEAT_TOL) {
         if (!seatConflicts.has(occ.panelId)) seatConflicts.set(occ.panelId, new Set());
         seatConflicts.get(occ.panelId)!.add(j.id);
       }
@@ -93,7 +107,7 @@ export function validateScene(panels: Record<string, Panel>, joints: Record<stri
       level: 'warn',
       kind: 'seat-conflict',
       target: { type: 'joint', id: [...jids][0] },
-      message: `Конфликтная посадка панели ${pid}: крепежи ${[...jids].join(', ')} держат её с разных сторон торца`,
+      message: `Конфликтная посадка панели ${pid}: она не может сидеть на упорах крепежей ${[...jids].join(', ')}`,
     });
   }
 

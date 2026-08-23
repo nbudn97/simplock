@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { validateScene } from './validation';
 import { useScene } from '../store/sceneStore';
-import { v3 } from './math';
-import { seatInSlot } from './snapping';
+import { add as vadd, mulS, v3 } from './math';
+import { seatInSlot, rotateLocal } from './snapping';
 import { panelEdges } from './panelGeometry';
+import { JOINT_DEFS } from './constants';
 import type { Joint, Panel } from './types';
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
@@ -108,5 +109,62 @@ describe('validateScene', () => {
     const st = useScene.getState();
     expect(Object.keys(st.joints).length).toBe(1);
     expect(validateScene(st.panels, st.joints)).toEqual([]);
+  });
+
+  it('стенка между полками: верхний торец в подвесном крепеже под верхней полкой — НЕ конфликт', () => {
+    const s = useScene.getState();
+    const bottomId = s.addPanel(500, 400);
+    useScene.getState().mountJoint('L', bottomId, 1); // свободный паз вверх
+    const wallId = s.addPanel(400, 400); // стенка садится в него
+
+    // верхняя полка + L на её ребре, развёрнутый пазами вниз (как подвесной монтаж)
+    const topId = s.addPanel(500, 400);
+    const st1 = useScene.getState();
+    const wall = st1.panels[wallId];
+    const wallTopY = wall.position.y + wall.actual.length / 2;
+    useScene.setState((st) => ({
+      panels: {
+        ...st.panels,
+        [topId]: { ...st.panels[topId], position: { ...st.panels[topId].position, y: wallTopY + 8 } },
+      },
+    }));
+    const e1 = panelEdges(useScene.getState().panels[topId])[1];
+    const jH = useScene.getState().mountJoint('L', topId, 1, e1.mid)!;
+    useScene.getState().flipJoint(jH); // свободный паз смотрит вниз
+
+    // стенка сидит в пазу до упора: центр = упор + entry·(длина/2), поворот панели
+    // сохраняется за ней (вертикальный), как при реальном снаппинге
+    const st2 = useScene.getState();
+    const sdB = JOINT_DEFS.L.slots.find((x) => x.id === 'B')!;
+    const jHd = st2.joints[jH];
+    const stop = vadd(jHd.position, rotateLocal(jHd.rotation, sdB.snapPoint));
+    const entryW = rotateLocal(jHd.rotation, sdB.entry);
+    const hanging: Panel = {
+      ...clone(st2.panels[wallId]),
+      id: 'pW',
+      position: vadd(stop, mulS(entryW, 200)), // 200 = длина/2
+    };
+
+    const joints: Record<string, Joint> = clone(st2.joints);
+    joints[jH].slots.B.occupiedBy = { panelId: 'pW', edge: 3 };
+    const issues = validateScene({ ...st2.panels, pW: hanging }, joints);
+    expect(issues.filter((i) => i.kind === 'seat-conflict')).toEqual([]);
+    expect(issues.filter((i) => i.kind === 'floating-panel')).toEqual([]);
+  });
+
+  it('панель заявлена гостем паза, но отодвинута от упора — конфликт', () => {
+    const s = useScene.getState();
+    s.addPanel(500, 400);
+    useScene.getState().mountJoint('L', Object.keys(useScene.getState().panels)[0], 1);
+    const wallId = s.addPanel(400, 400); // села в паз
+    const st = useScene.getState();
+
+    // отодвигаем стенку вбок (из плоскости паза), заявка в пазу остаётся
+    const panels = clone(st.panels);
+    panels[wallId].position = vadd(panels[wallId].position, v3(150, 0, 0));
+    const conflicts = validateScene(panels, clone(st.joints)).filter((i) => i.kind === 'seat-conflict');
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0].level).toBe('warn');
+    expect(conflicts[0].message).toContain(wallId);
   });
 });
