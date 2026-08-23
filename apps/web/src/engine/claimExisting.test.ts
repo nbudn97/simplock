@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { claimExistingPanels, seatInSlot, rotateLocal } from './snapping';
+import { claimExistingPanels, seatInSlot, slotGuestExtent, rotateLocal } from './snapping';
 import { makeJoint } from './joints';
 import { JOINT_DEFS } from './constants';
 import { add as vadd, cross, mulS, quatFromBasis, sub as vsub, v3 } from './math';
@@ -89,5 +89,22 @@ describe('claimExistingPanels — авто-заявка свободных па�
 
     out = claimExistingPanels(out, { pHost: host, pB: other });
     expect(out.slots.R.occupiedBy?.panelId).toBe('pA');
+  });
+
+  it('боковой захват (Тумба 2х1 j56): упор на продольной кромке панели — заявка с ребром e0/e2', () => {
+    // реальные числа модели «Тумба 2х1»: задняя панель p55 (500×500, толщина Z),
+    // паз B крепежа бежит вдоль −X, entry +Y — панель входит продольной кромкой
+    const rot = quatFromBasis(v3(0, 0, -1), v3(0, -1, 0), v3(-1, 0, 0));
+    const joint = makeJoint('j56', 'L', v3(-129.7, 488, 231), rot, 'XY', 'p44:e0', 'p44', 0, 100);
+    const host = panel('p44', 500, 400, v3(-350, 438, 0), quatFromBasis(v3(0, 1, 0), v3(0, 0, -1), v3(1, 0, 0)));
+    const back = panel('p55', 500, 500, v3(-350, 703, 215), quatFromBasis(v3(1, 0, 0), v3(0, 1, 0), v3(0, 0, 1)));
+
+    const out = claimExistingPanels(clone(joint), { p44: host, p55: back });
+    expect(out.slots.B.occupiedBy).not.toBeNull();
+    expect(out.slots.B.occupiedBy?.panelId).toBe('p55');
+    // упор на нижней продольной кромке (−ширина) → e0
+    expect(out.slots.B.occupiedBy?.edge).toBe(0);
+    // размер вдоль входа для каскада — ШИРИНА (посадка продольной кромкой)
+    expect(slotGuestExtent(joint, 'B', back)).toBeCloseTo(500, 6);
   });
 });

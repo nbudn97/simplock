@@ -28,7 +28,7 @@ Vite проксирует `/api/*` на `localhost:8000`. Без бэкенда 
 ### Проверки
 ```bash
 npm run typecheck     # tsc -b --noEmit
-npm run test          # vitest (145 тестов движка + сцены + моделей + стресс + валидация/камера)
+npm run test          # vitest (151 тест движка + сцены + моделей + стресс + валидация/камера)
 npm run build         # production-сборка в dist/
 cd apps/backend && pip install -r requirements-dev.txt && python -m pytest tests   # 9 тестов бэкенда
 ```

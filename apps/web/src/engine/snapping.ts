@@ -418,6 +418,41 @@ export function seatInSlot(
   };
 }
 
+/**
+ * Размер панели вдоль входа паза: длина при посадке торцом (entry ∥ оси длины)
+ * или ШИРИНА при посадке продольной кромкой (entry ∥ оси ширины — паз держит
+ * панель за длинный край, как задняя стенка в пазах полок «Тумбы 2х1»).
+ * Возвращается ПОЛНЫЙ размер: seatInSlot сам берёт половину от него.
+ */
+export function slotGuestExtent(joint: Joint, slotId: string, panel: Panel): number {
+  const sd = JOINT_DEFS[joint.type].slots.find((s) => s.id === slotId);
+  if (!sd) return panel.actual.length;
+  const entryW = rotateLocal(joint.rotation, sd.entry);
+  return Math.abs(dot(entryW, panelAxes(panel).wid)) > 0.9
+    ? panel.actual.width
+    : panel.actual.length;
+}
+
+/**
+ * Панель реально сидит в этом пазу (позиционный критерий §30): вдоль входа она
+ * стоит на упоре (свой экстент — торец или продольная кромка), из плоскости
+ * паза не смещена; вдоль паза свободна. Используется каскадом ресайза:
+ * пересаживаются только действительно сидящие гости — «замороженные» ручные
+ * посадки легаси-моделей не дёргаются.
+ */
+export function isSeatedIn(joint: Joint, slotId: string, panel: Panel, tol = 6): boolean {
+  const sd = JOINT_DEFS[joint.type].slots.find((s) => s.id === slotId);
+  if (!sd) return false;
+  const entryW = rotateLocal(joint.rotation, sd.entry);
+  const normW = cross(entryW, rotateLocal(joint.rotation, sd.run));
+  const stop = add(joint.position, rotateLocal(joint.rotation, sd.snapPoint));
+  const rel = sub(panel.position, stop);
+  return (
+    Math.abs(dot(rel, entryW) - slotGuestExtent(joint, slotId, panel) / 2) <= tol &&
+    Math.abs(dot(rel, normW)) <= tol
+  );
+}
+
 /** допуск «упор внутри габарита панели» при авто-заявке свободных пазов, мм (как PROBE_TOL) */
 const CLAIM_TOL = 6;
 
@@ -426,10 +461,16 @@ const CLAIM_TOL = 6;
  * Крепёж, поставленный кликом на ребро существующей сборки, создаётся только с
  * занятым хост-пазом — соседние панели, стоящие в его свободных пазах вплотную
  * к упорам, оставались «невидимыми» для инспектора и «+ Добавить панель»
- * (баг модели «Стеллаж 2х2»: j29/j30 R/S). Панель считается сидящей в пазу,
- * если её толщина параллельна нормали паза, а упор паза лежит на торцевой
- * грани панели (внутри габарита с допуском CLAIM_TOL).
- * Возвращает новый Joint либо тот же объект, если заявок нет.
+ * (баги моделей «Стеллаж 2х2»: j29/j30 R/S; «Тумба 2х1»: j56–j59 B).
+ *
+ * Панель считается сидящей в пазу, если:
+ * - толщина параллельна нормали паза;
+ * - упор паза лежит на одной из ЧЕТЫРЁХ кромок панели OBB (с допуском
+ *   CLAIM_TOL): торцевой (|вдоль длины| = длина/2 → заявка e1/e3) либо
+ *   продольной (|вдоль ширины| = ширина/2 → заявка e0/e2) — паз 16 мм
+ *   охватывает любую 16-мм кромку, как паз S держит полку за длинный край;
+ * - отклонение из плоскости паза ≤ CLAIM_TOL.
+ * Вдоль паза панель свободна. Возвращает новый Joint либо тот же объект.
  */
 export function claimExistingPanels(joint: Joint, panels: Record<string, Panel>): Joint {
   const def = JOINT_DEFS[joint.type];
@@ -447,14 +488,18 @@ export function claimExistingPanels(joint: Joint, panels: Record<string, Panel>)
     for (const pid of Object.keys(panels).sort()) {
       if (pid === hostId) continue;
       const p = panels[pid];
-      if (!isParallel(panelAxes(p).thk, normW)) continue;
+      const ax = panelAxes(p);
+      if (!isParallel(ax.thk, normW)) continue;
       if (!panelContains(p, stop, CLAIM_TOL)) continue;
-      // упор должен лежать на торцевой грани (e1: +длина/2, e3: −длина/2),
-      // а не где-то внутри габарита — иначе боковая панель ошибочно «займёт» паз
-      const alongLen = dot(sub(stop, p.position), panelAxes(p).len);
-      const half = p.actual.length / 2;
-      if (Math.abs(Math.abs(alongLen) - half) > CLAIM_TOL) continue;
-      slots = { ...slots, [sd.id]: { id: sd.id, occupiedBy: { panelId: pid, edge: alongLen >= 0 ? 1 : 3 } } };
+      const rel = sub(stop, p.position);
+      // кромка должна быть на границе габарита, а не внутри него
+      const offEnd = Math.abs(Math.abs(dot(rel, ax.len)) - p.actual.length / 2);
+      const offSide = Math.abs(Math.abs(dot(rel, ax.wid)) - p.actual.width / 2);
+      let edge: number | null = null;
+      if (offEnd <= CLAIM_TOL && offEnd <= offSide) edge = dot(rel, ax.len) >= 0 ? 1 : 3;
+      else if (offSide <= CLAIM_TOL) edge = dot(rel, ax.wid) >= 0 ? 2 : 0;
+      if (edge === null) continue;
+      slots = { ...slots, [sd.id]: { id: sd.id, occupiedBy: { panelId: pid, edge } } };
       break; // один габаритный слот — одна панель
     }
   }

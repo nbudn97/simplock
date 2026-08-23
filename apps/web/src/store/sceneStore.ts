@@ -3,7 +3,7 @@ import type { Joint, JointType, Panel, Prices, SnapCandidate, V3 } from '../engi
 import { DEFAULT_PRICES, JOINT_DEFS, PANEL_CAP, JOINT_CAP, PANEL_THICKNESS } from '../engine/constants';
 import { qID, quatFromAxisAngle, quatMul, v3, mulS, add, sub, dot, lerp, clamp, dist, isParallel, rotateV, quantize } from '../engine/math';
 import { sameOrientation, panelAxes, panelEdges, panelContains } from '../engine/panelGeometry';
-import { findSnap, mountJointOnEdge, jointWorldPosition, projectJointToEdge, seatInSlot, basisForHost, currentFlip, claimExistingPanels, jointGripPoint, rotateLocal } from '../engine/snapping';
+import { findSnap, mountJointOnEdge, jointWorldPosition, projectJointToEdge, seatInSlot, slotGuestExtent, isSeatedIn, basisForHost, currentFlip, claimExistingPanels, jointGripPoint, rotateLocal } from '../engine/snapping';
 import { makeJoint, worldSlots } from '../engine/joints';
 
 export interface SceneSnapshot {
@@ -365,6 +365,17 @@ export const useScene = create<SceneState>((set, get) => ({
     const newLen = Math.max(80, length);
     const newWid = Math.max(80, width);
 
+    // снимок «гость сидел в пазу до ресайза» — по исходным панелям и крепежам
+    const wasSeated = new Set<string>();
+    for (const j of Object.values(s.joints)) {
+      const defJ = JOINT_DEFS[j.type];
+      for (const [slotId, slot] of Object.entries(j.slots)) {
+        if (slotId === defJ.hostSlotId || !slot.occupiedBy) continue;
+        const g = s.panels[slot.occupiedBy.panelId];
+        if (g && isSeatedIn(j, slotId, g)) wasSeated.add(`${j.id}:${slotId}`);
+      }
+    }
+
     // Локальная «секция»: панели той же ориентации И того же размера, центры которых
     // совпадают минимум по двум осям (стоят в одной колонне/ряду изделия). Это
     // обобщает правило «одинаковых панелей» на любую сборку: полки одной колонны
@@ -398,14 +409,25 @@ export const useScene = create<SceneState>((set, get) => ({
       for (const j of Object.values(s.joints)) {
         const hostId = j.hostEdgeKey.split(':')[0];
         const members = new Set<string>([hostId]);
-        for (const slot of Object.values(j.slots)) {
-          if (slot.occupiedBy) members.add(slot.occupiedBy.panelId);
+        // гости с боковым захватом (входят паз продольной кромкой, как задняя
+        // стенка в пазах полок) НЕ являются продолжением панели вдоль run —
+        // их размер вдоль паза не уравнивается
+        const sideGrip = new Set<string>();
+        const defJ = JOINT_DEFS[j.type];
+        for (const [slotId, slot] of Object.entries(j.slots)) {
+          if (!slot.occupiedBy) continue;
+          members.add(slot.occupiedBy.panelId);
+          const g = panels[slot.occupiedBy.panelId];
+          const sd = defJ.slots.find((x) => x.id === slotId);
+          if (g && sd && Math.abs(dot(rotateLocal(j.rotation, sd.entry), panelAxes(g).wid)) > 0.9) {
+            sideGrip.add(slot.occupiedBy.panelId);
+          }
         }
         if (!members.has(xid)) continue;
         const run = rotateLocal(j.rotation, v3(0, 0, 1));
         const xDim = dimAlong(X, run);
         for (const yid of members) {
-          if (yid === xid) continue;
+          if (yid === xid || sideGrip.has(yid)) continue;
           const Y = panels[yid];
           if (!Y) continue;
           const yDim = dimAlong(Y, run);
@@ -417,7 +439,7 @@ export const useScene = create<SceneState>((set, get) => ({
     }
 
     // Шаг C: каскад положений — пересинхронизация крепежей и пересадка гостей
-    const cascade = cascadePositions(panels, s.joints, [...visitedDim]);
+    const cascade = cascadePositions(panels, s.joints, [...visitedDim], wasSeated);
 
     const count = visitedDim.size;
     set({
@@ -913,11 +935,17 @@ function alignedGroup(panels: Record<string, Panel>, joints: Record<string, Join
  *    «грязными» — worklist со сходимостью: панель, чья позиция изменилась после
  *    обработки (её пересадил хозяин), обрабатывается повторно, пока положения
  *    не стабилизируются (с ограничением итераций против циклов).
+ *
+ * wasSeated — снимок «гость сидел в пазу до ресайза» (ключ `${jointId}:${slotId}`).
+ * Пересаживаются только те гости, кто сидел ДО операции: «замороженные» ручные
+ * посадки легаси-моделей, не совпадающие с каноническим упором (позиционный
+ * критерий §30), не дёргаются при чужих ресайзах.
  */
 function cascadePositions(
   panels: Record<string, Panel>,
   joints: Record<string, Joint>,
   seedIds: string[],
+  wasSeated?: Set<string>,
 ): { panels: Record<string, Panel>; joints: Record<string, Joint> } {
   let outPanels = panels;
   let outJoints = joints;
@@ -956,7 +984,10 @@ function cascadePositions(
         if (slotId === def.hostSlotId) continue;
         if (!slot.occupiedBy || slot.occupiedBy.panelId !== pid) continue;
         if (isReverse(pid, j)) continue;
-        const seat = seatInSlot(j, slotId, p.actual.length, p.position);
+        // пересаживаем только тех гостей, кто сидел в пазу ДО ресайза
+        if (wasSeated && !wasSeated.has(`${j.id}:${slotId}`)) continue;
+        // экстент зависит от типа захвата: торцем — длина, продольной кромкой — ширина
+        const seat = seatInSlot(j, slotId, slotGuestExtent(j, slotId, p), p.position);
         if (!seat) continue;
         const cur = outPanels[pid];
         // rotation панели НЕ переписывается: она устанавливается при вставке в паз
@@ -983,7 +1014,10 @@ function cascadePositions(
         const gid = slot.occupiedBy.panelId;
         const gp = outPanels[gid];
         if (!gp) continue;
-        const seat = seatInSlot(j, slotId, gp.actual.length, gp.position);
+        // только сидевших до ресайза гостей — см. комментарий в шаге 1
+        if (wasSeated && !wasSeated.has(`${j.id}:${slotId}`)) continue;
+        // экстент зависит от типа захвата — см. комментарий в шаге 1
+        const seat = seatInSlot(j, slotId, slotGuestExtent(j, slotId, gp), gp.position);
         if (!seat) continue;
         // rotation сохраняется — см. комментарий в шаге 1
         const np = { ...gp, position: seat.position };

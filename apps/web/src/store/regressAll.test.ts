@@ -84,4 +84,45 @@ describe('регрессия всех моделей библиотеки', () =
     const conflicts = validateScene(st.panels, st.joints).filter((i) => i.kind === 'seat-conflict');
     expect(conflicts.map((i) => i.message)).toEqual([]);
   });
+
+  it('Тумба 2х1: ремонт при загрузке — j56–j59 занимают паз B боковым захватом p55', () => {
+    const item = lib.find((i) => i.name.includes('2х1'));
+    expect(item).toBeDefined();
+    const s = useScene.getState();
+    s.clearAll();
+    const posBefore = JSON.stringify((item!.panels as { id: string }[]).find((p) => p.id === 'p55'));
+    s.loadFromFile({ panels: item!.panels, joints: item!.joints } as never);
+    const st = useScene.getState();
+
+    for (const jid of ['j56', 'j57', 'j58', 'j59']) {
+      const j = st.joints[jid];
+      expect(j, jid).toBeDefined();
+      // до фикса B был пуст: упор лежит на продольной кромке p55, а не на торце
+      expect(j.slots.B.occupiedBy?.panelId, `${jid}.B`).toBe('p55');
+    }
+
+    // валидация чиста и панель не сдвинулась ремонтом
+    const issues = validateScene(st.panels, st.joints);
+    expect(issues.map((i) => i.message)).toEqual([]);
+    expect(JSON.stringify(st.panels['p55'])).toBe(posBefore);
+
+    // ресайз полки p44 туда-обратно: боковой захват не телепортирует p55,
+    // все крепежи остаются на рёбрах
+    useScene.getState().resizePanel('p44', 600, 400);
+    expect(worstGrip()).toBeLessThan(0.5);
+    const mid = JSON.stringify(useScene.getState().panels['p55']);
+    void mid;
+    useScene.getState().resizePanel('p44', 500, 400);
+    expect(worstGrip()).toBeLessThan(0.5);
+    const after = useScene.getState().panels['p55'];
+    expect(after.actual.width, 'ширина p55 возвращается').toBe(500);
+    const dist2 = Math.hypot(
+      after.position.x - (-350),
+      after.position.y - 703,
+      after.position.z - 215,
+    );
+    expect(dist2, 'p55 возвращается на место').toBeLessThan(1);
+    const conflicts2 = validateScene(useScene.getState().panels, useScene.getState().joints).filter((i) => i.kind === 'seat-conflict');
+    expect(conflicts2.map((i) => i.message)).toEqual([]);
+  });
 });
