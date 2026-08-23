@@ -1,13 +1,15 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Grid } from '@react-three/drei';
 import { useRef } from 'react';
+import type * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { PanelInstances } from './PanelInstances';
 import { JointInstances } from './JointInstances';
 import { SnapPreview } from './SnapPreview';
 import { PlacePreview } from './PlacePreview';
 import { DimensionsOverlay } from './DimensionsOverlay';
-import { viewportState } from './viewportState';
+import { viewportState, requestCamera } from './viewportState';
+import { cameraPose } from './cameraCommands';
 import { isDragging } from './dragController';
 import { useScene } from '../store/sceneStore';
 import { useUi } from '../store/uiStore';
@@ -27,8 +29,27 @@ function LiveState() {
 
 function Controls() {
   const ref = useRef<OrbitControlsImpl>(null);
+  const lastSeq = useRef(0);
+  const { camera, size } = useThree();
   useFrame(() => {
-    if (ref.current) ref.current.enabled = !isDragging();
+    const c = ref.current;
+    if (!c) return;
+    c.enabled = !isDragging();
+    // команды камеры из UI (пресеты вида / «Показать всё»)
+    const cmd = viewportState.command;
+    if (cmd && cmd.seq !== lastSeq.current) {
+      lastSeq.current = cmd.seq;
+      try {
+        const fov = (camera as THREE.PerspectiveCamera).fov ?? 45;
+        const aspect = size.width / Math.max(size.height, 1);
+        const pose = cameraPose(cmd, useScene.getState().panels, fov, aspect);
+        camera.position.copy(pose.position);
+        c.target.copy(pose.target);
+        c.update();
+      } catch (err) {
+        console.error('camera command failed', err);
+      }
+    }
   });
   return (
     <OrbitControls
@@ -95,6 +116,20 @@ export function Viewport() {
         <Controls />
       </Canvas>
       <DimensionsOverlay />
+      <div className="cam-buttons">
+        <button onClick={() => requestCamera({ kind: 'preset', view: 'iso' })} title="Изометрия">
+          Изо
+        </button>
+        <button onClick={() => requestCamera({ kind: 'preset', view: 'top' })} title="Вид сверху">
+          Сверху
+        </button>
+        <button onClick={() => requestCamera({ kind: 'preset', view: 'front' })} title="Вид спереди">
+          Спереди
+        </button>
+        <button onClick={() => requestCamera({ kind: 'fit' })} title="Показать всё изделие">
+          Всё
+        </button>
+      </div>
       <div
         style={{
           position: 'absolute',

@@ -1,0 +1,112 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { validateScene } from './validation';
+import { useScene } from '../store/sceneStore';
+import { v3 } from './math';
+import { seatInSlot } from './snapping';
+import { panelEdges } from './panelGeometry';
+import type { Joint, Panel } from './types';
+
+const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
+
+describe('validateScene', () => {
+  beforeEach(() => {
+    useScene.getState().clearAll();
+  });
+
+  it('пустая сцена — проблем нет', () => {
+    expect(validateScene({}, {})).toEqual([]);
+  });
+
+  it('одиночная панель без крепежей — не предупреждение (нормальный старт)', () => {
+    const s = useScene.getState();
+    s.addPanel(500, 400);
+    const st = useScene.getState();
+    expect(validateScene(st.panels, st.joints)).toEqual([]);
+  });
+
+  it('висящая панель при наличии соединённых объектов — warn', () => {
+    const s = useScene.getState();
+    const shelfId = s.addPanel(500, 400);
+    s.mountJoint('L', shelfId, 1);
+    const st = useScene.getState();
+    // чистая сцена из полки с крепежом
+    expect(validateScene(st.panels, st.joints)).toEqual([]);
+
+    // «висящая» панель в стороне (в данные напрямую — addPanel вставил бы её в паз)
+    const floating: Panel = { ...clone(st.panels[shelfId]), id: 'pX', position: v3(5000, 8, 5000) };
+    const issues = validateScene({ ...st.panels, pX: floating }, st.joints);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({
+      level: 'warn',
+      kind: 'floating-panel',
+      target: { type: 'panel', id: 'pX' },
+    });
+  });
+
+  it('конфликтная посадка: панель заявлена в двух крепежах торца с противоположным базисом', () => {
+    const s = useScene.getState();
+    const shelfId = s.addPanel(500, 400);
+    const e1 = panelEdges(useScene.getState().panels[shelfId])[1];
+    useScene.getState().mountJoint('L', shelfId, 1, e1.start)!;
+    useScene.getState().mountJoint('L', shelfId, 1, e1.end)!;
+    const jointsBefore = clone(useScene.getState().joints);
+    const [j1, j2] = Object.keys(jointsBefore);
+    // разворачиваем второй крепёж — его свободный паз смотрит в другую сторону
+    useScene.getState().flipJoint(j2);
+
+    // стенку сажаем по базису j1.B и заявляем её же гостем j2.B (как делает claimSlots)
+    const seat = seatInSlot(jointsBefore[j1], 'B', 400, null)!;
+    const wall: Panel = {
+      id: 'pW',
+      actual: { length: 400, width: 400 },
+      thickness: 16,
+      position: seat.position,
+      rotation: seat.rotation,
+    };
+    const panels = { ...clone(useScene.getState().panels), pW: wall };
+
+    const jointsFlipped = clone(useScene.getState().joints);
+    jointsFlipped[j2].slots.B.occupiedBy = { panelId: 'pW', edge: 3 };
+    const conflicts = validateScene(panels, jointsFlipped).filter((i) => i.kind === 'seat-conflict');
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0].level).toBe('warn');
+    expect(conflicts[0].message).toContain('pW');
+    expect([j1, j2]).toContain(conflicts[0].target.id);
+
+    // те же данные без разворота j2 — базисы согласованы, конфликта нет
+    const jointsOk = clone(jointsBefore);
+    jointsOk[j2].slots.B.occupiedBy = { panelId: 'pW', edge: 3 };
+    expect(validateScene(panels, jointsOk).filter((i) => i.kind === 'seat-conflict')).toEqual([]);
+  });
+
+  it('битые ссылки после порчи данных — error', () => {
+    const s = useScene.getState();
+    const shelfId = s.addPanel(500, 400);
+    useScene.getState().mountJoint('L', shelfId, 1);
+    const st = useScene.getState();
+
+    // гость удалён из данных, но остался в пазах
+    const joints = clone(st.joints);
+    const jid = Object.keys(joints)[0];
+    joints[jid].slots.B.occupiedBy = { panelId: 'ghost', edge: 3 };
+    const issues1 = validateScene(st.panels, joints);
+    expect(issues1).toHaveLength(1);
+    expect(issues1[0]).toMatchObject({ level: 'error', kind: 'dangling-ref' });
+
+    // хост удалён целиком
+    const panels = clone(st.panels);
+    delete panels[shelfId];
+    const issues2 = validateScene(panels, clone(st.joints));
+    expect(issues2.some((i) => i.kind === 'dangling-ref' && i.level === 'error')).toBe(true);
+  });
+
+  it('реальная сборка (полка + L + стенка в свободном пазу) — чисто', () => {
+    const s = useScene.getState();
+    const shelfId = s.addPanel(500, 400);
+    s.mountJoint('L', shelfId, 1);
+    s.addPanel(400, 400); // вставляется в свободный паз L
+    const st = useScene.getState();
+    expect(Object.keys(st.joints).length).toBe(1);
+    expect(validateScene(st.panels, st.joints)).toEqual([]);
+  });
+});

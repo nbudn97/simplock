@@ -42,6 +42,53 @@ describe('sceneStore', () => {
     expect(p.position.y).toBeCloseTo(8, 6);
   });
 
+  it('duplicatePanel: копия тех же размеров рядом, выделение на копии, undo возвращает', () => {
+    const s = useScene.getState();
+    const id = s.addPanel(500, 400);
+    const src = useScene.getState().panels[id];
+    src.position = v3(1000, 8, 0);
+
+    const copyId = s.duplicatePanel(id)!;
+    const st = useScene.getState();
+    expect(copyId).not.toBe(id);
+    expect(st.selection).toEqual({ type: 'panel', id: copyId });
+
+    const copy = st.panels[copyId];
+    expect(copy.actual).toEqual(src.actual);
+    expect(copy.rotation).toEqual(src.rotation);
+    // сдвиг вдоль мировой ширины (Z для горизонтальной панели), не внахлёст
+    expect(copy.position.x).toBeCloseTo(src.position.x, 4);
+    expect(copy.position.y).toBeCloseTo(src.position.y, 4);
+    expect(Math.abs(copy.position.z - src.position.z)).toBeCloseTo(src.actual.width + 40, 3);
+
+    s.undo();
+    expect(useScene.getState().panels[copyId]).toBeUndefined();
+    s.redo();
+    expect(useScene.getState().panels[copyId]).toBeDefined();
+  });
+
+  it('duplicatePanel: если с обеих сторон занято — уходит на сетку спавна без пересечений', () => {
+    const s = useScene.getState();
+    const id = s.addPanel(500, 400, v3(1000, 8, 0));
+    const src = useScene.getState().panels[id];
+    // соседи с обеих сторон по Z
+    const left = s.addPanel(500, 400, v3(1000, 8, -(src.actual.width + 40)));
+    const right = s.addPanel(500, 400, v3(1000, 8, src.actual.width + 40));
+    void left;
+    void right;
+
+    const copyId = s.duplicatePanel(id)!;
+    const copy = useScene.getState().panels[copyId];
+    expect(dist(copy.position, src.position)).toBeGreaterThan(src.actual.width);
+    // дистанция до всех существующих панелей больше половины диагонали исходника
+    const minDist = Math.min(
+      ...Object.values(useScene.getState().panels)
+        .filter((p) => p.id !== copyId)
+        .map((p) => dist(p.position, copy.position)),
+    );
+    expect(minDist).toBeGreaterThan(200);
+  });
+
   it('mountJoint places the joint at the click point on the edge', () => {
     const s = useScene.getState();
     const pid = s.addPanel(500, 400, undefined, qID());
@@ -539,6 +586,27 @@ describe('sceneStore', () => {
     useScene.getState().flipJoint(jid);
     const after = slotOf(useScene.getState().joints[jid], 'B').entry;
     expect(dot(after, v3(0, 1, 0))).toBeCloseTo(-1, 6);
+  });
+
+  it('flipJoint туда-обратно возвращает исходную ориентацию (и для крепежа, созданного с flip=-1)', () => {
+    const s = useScene.getState();
+    const pid = s.addPanel(500, 400);
+    const jid = s.mountJoint('L', pid, 1)!;
+    const rot0 = useScene.getState().joints[jid].rotation;
+    const pos0 = useScene.getState().joints[jid].position;
+    // первый разворот: flip 1 → -1 (паз вниз)
+    useScene.getState().flipJoint(jid);
+    const rot1 = useScene.getState().joints[jid].rotation;
+    expect(rot1).not.toEqual(rot0);
+    // второй разворот: -1 → 1 — крепёж, «уже развёрнутый», переключается обратно
+    useScene.getState().flipJoint(jid);
+    const rot2 = useScene.getState().joints[jid].rotation;
+    expect(rot2.x).toBeCloseTo(rot0.x, 8);
+    expect(rot2.y).toBeCloseTo(rot0.y, 8);
+    expect(rot2.z).toBeCloseTo(rot0.z, 8);
+    expect(rot2.w).toBeCloseTo(rot0.w, 8);
+    const pos2 = useScene.getState().joints[jid].position;
+    expect(dist(pos2, pos0)).toBeLessThan(1e-6);
   });
 
   it('flipJoint отклоняется, пока в пазах есть гости', () => {

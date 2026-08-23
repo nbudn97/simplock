@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { qID, v3, quatFromAxisAngle, rotateV, quantize, dot, dist, isParallel } from './math';
 import { makeJoint, slotNormal, worldSlots } from './joints';
-import { mountJointOnEdge } from './snapping';
+import { mountJointOnEdge, basisForHost, currentFlip } from './snapping';
 import { nearestEdge, panelEdges, panelAxes, edgeKey } from './panelGeometry';
 import { JOINT_DEFS } from './constants';
 import { panelHidden, visibleDims } from './dimensions';
@@ -187,5 +187,27 @@ describe('quatFromBasis / quantize', () => {
   it('quantize snaps to cardinal axes', () => {
     expect(quantize(v3(1.2, 0.1, 0)).x).toBeCloseTo(1, 6);
     expect(quantize(v3(-0.1, -2, 0.2)).y).toBeCloseTo(-1, 6);
+  });
+});
+
+describe('currentFlip — текущая сторона крепежа на ребре', () => {
+  const p = shelf(500, 400);
+  const qg = panelEdges(p)[1];
+  const u = quantize(qg.axis);
+  const slideQ = quantize(qg.slideDir);
+
+  it('распознаёт обе стороны по rotation (L и T)', () => {
+    for (const type of ['L', 'T'] as const) {
+      const hostSlot = JOINT_DEFS[type].slots.find((s) => s.id === JOINT_DEFS[type].hostSlotId)!;
+      expect(currentFlip({ type, rotation: basisForHost(hostSlot, u, slideQ, 1) } as Joint, u, slideQ)).toBe(1);
+      expect(currentFlip({ type, rotation: basisForHost(hostSlot, u, slideQ, -1) } as Joint, u, slideQ)).toBe(-1);
+    }
+  });
+
+  it('развёрнутый на 180° крепёж — та же сторона (q и −q эквивалентны)', () => {
+    const hostSlot = JOINT_DEFS.L.slots.find((s) => s.id === JOINT_DEFS.L.hostSlotId)!;
+    const q = basisForHost(hostSlot, u, slideQ, 1);
+    const flipped = { x: -q.x, y: -q.y, z: -q.z, w: -q.w };
+    expect(currentFlip({ type: 'L', rotation: flipped } as Joint, u, slideQ)).toBe(1);
   });
 });

@@ -11,6 +11,7 @@ export function Inspector() {
   const rotatePanel = useScene((s) => s.rotatePanel);
   const rotateProduct = useScene((s) => s.rotateProduct);
   const removePanel = useScene((s) => s.removePanel);
+  const duplicatePanel = useScene((s) => s.duplicatePanel);
   const removeJoint = useScene((s) => s.removeJoint);
   const flipJoint = useScene((s) => s.flipJoint);
   const askConfirm = useUi((s) => s.askConfirm);
@@ -75,6 +76,9 @@ export function Inspector() {
           </div>
           <div className="hint">{productMode ? 'Вращается всё изделие целиком.' : 'Поворот снимает крепежи этой панели — примагнитьте заново.'}</div>
         </div>
+        <button className="btn" onClick={() => duplicatePanel(p.id)} title="Ctrl+D">
+          Дублировать панель
+        </button>
         <button
           className="btn danger"
           onClick={() =>

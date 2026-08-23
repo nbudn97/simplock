@@ -14,6 +14,8 @@ export interface Quat {
 export const v3 = (x = 0, y = 0, z = 0): V3 => ({ x, y, z });
 export const qID = (): Quat => ({ x: 0, y: 0, z: 0, w: 1 });
 
+export const quatDot = (a: Quat, b: Quat): number => a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+
 export const add = (a: V3, b: V3): V3 => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
 export const sub = (a: V3, b: V3): V3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
 export const mulS = (a: V3, s: number): V3 => ({ x: a.x * s, y: a.y * s, z: a.z * s });

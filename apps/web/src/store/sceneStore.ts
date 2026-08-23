@@ -3,7 +3,7 @@ import type { Joint, JointType, Panel, Prices, SnapCandidate, V3 } from '../engi
 import { DEFAULT_PRICES, JOINT_DEFS, PANEL_CAP, JOINT_CAP, PANEL_THICKNESS } from '../engine/constants';
 import { qID, quatFromAxisAngle, quatMul, v3, mulS, add, sub, dot, lerp, clamp, dist, isParallel, rotateV, quantize } from '../engine/math';
 import { sameOrientation, panelAxes, panelEdges, panelContains } from '../engine/panelGeometry';
-import { findSnap, mountJointOnEdge, jointWorldPosition, projectJointToEdge, seatInSlot, basisForHost, jointGripPoint, rotateLocal } from '../engine/snapping';
+import { findSnap, mountJointOnEdge, jointWorldPosition, projectJointToEdge, seatInSlot, basisForHost, currentFlip, jointGripPoint, rotateLocal } from '../engine/snapping';
 import { makeJoint, worldSlots } from '../engine/joints';
 
 export interface SceneSnapshot {
@@ -54,6 +54,8 @@ interface SceneState {
   dirty: boolean;
 
   addPanel: (length: number, width: number, position?: V3, rotation?: { x: number; y: number; z: number; w: number }) => string;
+  /** копия панели рядом с оригиналом (или на сетке спавна); выделяет копию */
+  duplicatePanel: (id: string) => string | null;
   removePanel: (id: string) => void;
   removeJoint: (id: string) => void;
   select: (sel: Selection | null) => void;
@@ -172,7 +174,10 @@ export const useScene = create<SceneState>((set, get) => ({
     if (!qg) return;
     const u = quantize(qg.axis);
     const slideQ = quantize(qg.slideDir);
-    const rotation = basisForHost(hostSlot, u, slideQ, -1);
+    // переключаем текущую сторону (а не «ставим в -1»): иначе крепёж, уже
+    // развёрнутый или созданный с flip=-1 (умный разворот §23), не вернуть обратно
+    const flip = currentFlip(j, u, slideQ);
+    const rotation = basisForHost(hostSlot, u, slideQ, flip === 1 ? -1 : 1);
     const grip = jointGripPoint(j, host);
     const position = sub(grip, rotateLocal(rotation, hostSlot.snapPoint));
     pushHistory();
@@ -217,6 +222,47 @@ export const useScene = create<SceneState>((set, get) => ({
       message: 'Новых панелей нет — панель размещена рядом с предыдущими',
     }));
     return id;
+  },
+
+  duplicatePanel: (id) => {
+    const s = get();
+    const src = s.panels[id];
+    if (!src) return null;
+    if (Object.keys(s.panels).length >= PANEL_CAP) {
+      set({ message: `Лимит панелей (${PANEL_CAP}) — копия не создана` });
+      return null;
+    }
+    pushHistory();
+    const newId = nextId('p');
+    const p: Panel = { ...src, id: newId };
+    const finish = (message: string) =>
+      set((st) => ({
+        panels: { ...st.panels, [newId]: p },
+        selection: { type: 'panel', id: newId },
+        version: st.version + 1,
+        message,
+      }));
+
+    // рядом с оригиналом вдоль его ширины (оба знака), без пересечений и не под пол
+    const wid = panelAxes(src).wid;
+    const step = mulS(wid, src.actual.width + 40);
+    const others = Object.values(s.panels).map((x) => panelAabb(x));
+    for (const sign of [1, -1] as const) {
+      const pos = add(src.position, mulS(step, sign));
+      if (pos.y < PANEL_THICKNESS / 2 - 0.5) continue;
+      const cand = { ...p, position: pos };
+      if (others.every((e) => !aabbOverlap(e, panelAabb(cand)))) {
+        p.position = pos;
+        finish(`Создана копия ${id} — панель размещена рядом`);
+        return newId;
+      }
+    }
+
+    // сетка спавна как у «+ Добавить панель»
+    const count = Object.keys(s.panels).length;
+    p.position = v3(((count % 6) - 2.5) * 140, PANEL_THICKNESS / 2, Math.floor(count / 6) * 170);
+    finish(`Создана копия ${id}`);
+    return newId;
   },
 
   removePanel: (id) => {
@@ -898,7 +944,11 @@ function cascadePositions(
         const seat = seatInSlot(j, slotId, p.actual.length, p.position);
         if (!seat) continue;
         const cur = outPanels[pid];
-        const np = { ...cur, position: seat.position, rotation: seat.rotation };
+        // rotation панели НЕ переписывается: она устанавливается при вставке в паз
+        // (addPanel/snapIntoSlot), а каскад только сдвигает позиции. Иначе seat
+        // паза-конфликта (два крепежа на одном ребре, как j138/j69) разворачивает
+        // панель на 180°, что ломает геометрию всех её рёбер.
+        const np = { ...cur, position: seat.position };
         if (!near(np.position, cur.position)) queue.push(pid);
         outPanels[pid] = np;
       }
@@ -920,7 +970,8 @@ function cascadePositions(
         if (!gp) continue;
         const seat = seatInSlot(j, slotId, gp.actual.length, gp.position);
         if (!seat) continue;
-        const np = { ...gp, position: seat.position, rotation: seat.rotation };
+        // rotation сохраняется — см. комментарий в шаге 1
+        const np = { ...gp, position: seat.position };
         if (!near(np.position, gp.position)) queue.push(gid);
         outPanels[gid] = np;
       }

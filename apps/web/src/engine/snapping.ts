@@ -1,6 +1,6 @@
 import type { EdgeKey, Joint, JointType, Panel, PlaneName, Quat, SlotDef, SnapCandidate, V3 } from './types';
 import { JOINT_DEFS, SNAP_THRESHOLD, CUBE_GAP } from './constants';
-import { add, clamp, cross, dist, dot, isParallel, mulS, neg, norm, quatFromBasis, quantize, sub, closestPointOnSeg, v3 } from './math';
+import { add, clamp, cross, dist, dot, isParallel, mulS, neg, norm, quatDot, quatFromBasis, quantize, sub, closestPointOnSeg, v3 } from './math';
 import { panelEdges, panelAxes, edgeKey, panelContains } from './panelGeometry';
 import { worldSlots, slotNormal } from './joints';
 import type { EdgeGeom } from './panelGeometry';
@@ -39,6 +39,20 @@ export function slotRotation(sd: SlotDef, run: V3, entry: V3): Quat {
  */
 export function basisForHost(sd: SlotDef, u: V3, slideQ: V3, flip: 1 | -1 = 1): Quat {
   return slotRotation(sd, mulS(u, flip), neg(slideQ));
+}
+
+/**
+ * Текущая сторона крепежа на ребре-хозяине: ближайший из двух базисов
+ * (flip = 1 | -1). Rotation в данных сцены всегда один из кандидатов
+ * (калибровка модели применяется только при рендере), поэтому сравнение
+ * кватернионов по модулю (q и −q — один и тот же поворот) надёжно.
+ */
+export function currentFlip(joint: Joint, u: V3, slideQ: V3): 1 | -1 {
+  const def = JOINT_DEFS[joint.type];
+  const hostSlot = def.slots.find((s) => s.id === def.hostSlotId)!;
+  const d1 = Math.abs(quatDot(joint.rotation, basisForHost(hostSlot, u, slideQ, 1)));
+  const dm1 = Math.abs(quatDot(joint.rotation, basisForHost(hostSlot, u, slideQ, -1)));
+  return dm1 > d1 + 1e-9 ? -1 : 1;
 }
 
 /** По умолчанию свободные пазы смотрят вверх (стенки встают на полку, а не под неё). */

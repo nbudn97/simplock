@@ -149,4 +149,41 @@ describe('Стеллаж Горка 4х4 (из библиотеки)', () => {
       expect(dist(p.position, b.pos), `pos ${b.id}`).toBeLessThan(1);
     }
   });
+
+  it('ресайз ширины полки p68 (400→600→400) не разворачивает панели и возвращает всё на место', () => {
+    const s = useScene.getState();
+    s.clearAll();
+    s.loadFromFile(gorkaData() as never);
+    const before = Object.values(useScene.getState().panels).map((p: Panel) => ({
+      id: p.id,
+      pos: { ...p.position },
+      rot: { ...p.rotation },
+      len: p.actual.length,
+      wid: p.actual.width,
+    }));
+
+    // p68 — нижняя полка; её ширина тянет всю связанную мебель (Step B)
+    useScene.getState().resizePanel('p68', 400, 600);
+    expect(allGripsOk()).toBe(true);
+    // у всех панелей ширина стала 600, положения конечны (не «улетают»)
+    for (const p of Object.values(useScene.getState().panels)) {
+      expect(p.actual.width).toBe(600);
+      expect(Math.max(Math.abs(p.position.x), Math.abs(p.position.y), Math.abs(p.position.z))).toBeLessThan(1e4);
+    }
+
+    // возврат в исходный размер: размеры, позиции И повороты возвращаются
+    useScene.getState().resizePanel('p68', 400, 400);
+    expect(allGripsOk()).toBe(true);
+    const after = useScene.getState().panels;
+    for (const b of before) {
+      const p = after[b.id];
+      expect(p.actual.length, `len ${b.id}`).toBe(b.len);
+      expect(p.actual.width, `wid ${b.id}`).toBe(b.wid);
+      expect(dist(p.position, b.pos), `pos ${b.id}`).toBeLessThan(1);
+      expect(p.rotation.x, `rot.x ${b.id}`).toBeCloseTo(b.rot.x, 8);
+      expect(p.rotation.y, `rot.y ${b.id}`).toBeCloseTo(b.rot.y, 8);
+      expect(p.rotation.z, `rot.z ${b.id}`).toBeCloseTo(b.rot.z, 8);
+      expect(p.rotation.w, `rot.w ${b.id}`).toBeCloseTo(b.rot.w, 8);
+    }
+  });
 });

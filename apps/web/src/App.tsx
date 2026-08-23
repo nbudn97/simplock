@@ -1,13 +1,17 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Toolbar } from './ui/Toolbar';
 import { Catalog } from './ui/Catalog';
 import { Inspector } from './ui/Inspector';
 import { CostPanel } from './ui/CostPanel';
 import { CutlistModal, InstructionsModal, ConfirmModal } from './ui/Modals';
 import { LibraryModal } from './ui/LibraryModal';
-import { Viewport } from './three/Viewport';
+import { WarningsPanel } from './ui/WarningsPanel';
+import { SceneTree } from './ui/SceneTree';
 import { useScene } from './store/sceneStore';
 import { useUi } from './store/uiStore';
+
+// Three.js/R3F (~1 МБ) грузится асинхронно: UI отрисовывается сразу
+const Viewport = lazy(() => import('./three/Viewport').then((m) => ({ default: m.Viewport })));
 
 export default function App() {
   const message = useScene((s) => s.message);
@@ -43,6 +47,11 @@ export default function App() {
       if (mod && (e.key === 'y' || e.key === 'Y' || e.key === 'н' || e.key === 'Н')) {
         e.preventDefault();
         s.redo();
+        return;
+      }
+      if (mod && (e.key === 'd' || e.key === 'D' || e.key === 'в' || e.key === 'В')) {
+        e.preventDefault();
+        if (s.selection?.type === 'panel') s.duplicatePanel(s.selection.id);
         return;
       }
       if (e.key === 'Escape') {
@@ -88,9 +97,19 @@ export default function App() {
         <aside className="left">
           <Catalog />
         </aside>
-        <Viewport />
+        <Suspense
+          fallback={
+            <div className="viewport-loading" aria-busy="true">
+              Загрузка 3D-сцены…
+            </div>
+          }
+        >
+          <Viewport />
+        </Suspense>
         <aside className="right">
+          <WarningsPanel />
           <Inspector />
+          <SceneTree />
           <CostPanel />
         </aside>
       </div>
