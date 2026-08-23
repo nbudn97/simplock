@@ -49,7 +49,9 @@ export function PanelInstances() {
     const rx = Math.max(0.5, Math.round(avg(lens) / 400));
     const ry = Math.max(0.5, Math.round(avg(wids) / 400));
     map.repeat.set(rx, ry);
-  }, [version, ids, panels, map]);
+    // selection/hovered в зависимостях: клик должен подсвечивать панель сразу,
+    // а не после следующей мутации сцены
+  }, [version, ids, panels, map, selection, hovered]);
 
   useFrame(() => {
     if (!dirty.current) return;

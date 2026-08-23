@@ -53,7 +53,9 @@ export function JointInstances() {
   const dirty = useRef(true);
   useLayoutEffect(() => {
     dirty.current = true;
-  }, [version, geos]);
+    // selection/hovered в зависимостях: клик должен подсвечивать крепёж сразу,
+    // а не после следующей мутации сцены
+  }, [version, geos, selection, hovered]);
 
   const byType = useMemo(() => {
     const ids = Object.keys(joints).sort(sortById);
