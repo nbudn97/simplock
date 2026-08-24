@@ -602,7 +602,7 @@ def _footer(c, page_no, total, font):
     c.setStrokeColorRGB(0.85, 0.85, 0.88)
     c.setLineWidth(0.6)
     c.line(MARGIN, MARGIN - 8, PAGE_W - MARGIN, MARGIN - 8)
-    _text(c, MARGIN, MARGIN - 22, "Инструкция по сборке — Simple, конструктор модульной мебели", font, 9, MUTED)
+    _text(c, MARGIN, MARGIN - 22, "Инструкция по сборке — SIMPLOCK, конструктор модульной мебели", font, 9, MUTED)
     c.drawRightString(PAGE_W - MARGIN, MARGIN - 22, f"стр. {page_no} / {total}")
 
 
@@ -639,7 +639,7 @@ def build_pdf(panels, joints, frames=None):
 
     # ------------------------------------------------------------ титул ----
     _text(c, MARGIN, PAGE_H - 64, "Инструкция по сборке", font_b, 24)
-    _text(c, MARGIN, PAGE_H - 84, f"Simple · конструктор модульной мебели · {today}", font, 11, MUTED)
+    _text(c, MARGIN, PAGE_H - 84, f"SIMPLOCK · конструктор модульной мебели · {today}", font, 11, MUTED)
     c.setStrokeColorRGB(1.0, 0.62, 0.10)
     c.setLineWidth(3)
     c.line(MARGIN, PAGE_H - 96, MARGIN + 120, PAGE_H - 96)

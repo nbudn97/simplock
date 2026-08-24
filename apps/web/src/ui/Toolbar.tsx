@@ -136,7 +136,7 @@ export function Toolbar() {
       <span className="brand">
         <BrandMark />
         <span className="brand-text">
-          <span className="brand-name">SIMPLE</span>
+          <span className="brand-name">SIMPLOCK</span>
           <span className="brand-sub">конструктор модульной мебели</span>
         </span>
       </span>

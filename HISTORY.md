@@ -993,3 +993,24 @@ PDF: 9 страниц, 121 КБ.
 сохраняются.
 
 Проверено: `npm run typecheck`, `npm test` (163), `npm run build` — зелёные.
+
+---
+
+## 47. Ребрендинг SIMPLE → SIMPLOCK
+
+Название бренда в шапке сайта, вкладке браузера и PDF-инструкции изменено на
+**SIMPLOCK**. Лента-иконка (BrandMark SVG), favicon.svg/logo_icon.svg и подпись
+«конструктор модульной мебели» сохранены без изменений.
+
+| Файл | Что |
+|---|---|
+| `ui/Toolbar.tsx` | Текст в шапке: SIMPLE → SIMPLOCK |
+| `apps/web/index.html` | Title вкладки: «SIMPLOCK — конструктор модульной мебели» |
+| `apps/backend/app/pdf_out.py` | Титульный лист и колонтитул страниц PDF: SIMPLOCK |
+| `apps/backend/app/main.py`, `ui/LibraryModal.tsx` | Имя файла экспорта библиотеки: simplock-library.json |
+
+Исторические записи HISTORY (§22 и др.) оставлены как есть — это хронология.
+Имя папки проекта Simple_v2 не менялось.
+
+Проверено: `npm run typecheck`, `npm test` (163), `npm run build`,
+`python -m pytest tests` (18) — зелёные; uvicorn перезапущен (:8200).

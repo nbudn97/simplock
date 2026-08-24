@@ -144,7 +144,7 @@ def library_export():
     return Response(
         content=payload,
         media_type="application/json",
-        headers={"Content-Disposition": 'attachment; filename="simple-library.json"'},
+        headers={"Content-Disposition": 'attachment; filename="simplock-library.json"'},
     )
 
 

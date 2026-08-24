@@ -73,7 +73,7 @@ export function LibraryModal() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'simple-library.json';
+      a.download = 'simplock-library.json';
       a.click();
       URL.revokeObjectURL(url);
     } catch {
