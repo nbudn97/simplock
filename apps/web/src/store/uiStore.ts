@@ -47,13 +47,22 @@ export const DEFAULT_TWEAK: Record<JointType, JointTweak> = {
 
 const TWEAK_KEY = 'joint-tweaks-v3';
 const DIMS_KEY = 'dims-visible';
+const SLOTS_KEY = 'slots-visible';
 
-function loadDimsVisible(): boolean {
+function loadFlag(key: string): boolean {
   try {
-    return localStorage.getItem(DIMS_KEY) !== '0';
+    return localStorage.getItem(key) !== '0';
   } catch {
     return true;
   }
+}
+
+function loadDimsVisible(): boolean {
+  return loadFlag(DIMS_KEY);
+}
+
+function loadSlotsVisible(): boolean {
+  return loadFlag(SLOTS_KEY);
 }
 
 function loadTweaks(): Record<JointType, JointTweak> {
@@ -83,6 +92,8 @@ interface UiState {
   tweaksOpen: boolean;
   confirm: ConfirmState | null;
   dimsVisible: boolean;
+  slotsVisible: boolean;
+  shortcutsOpen: boolean;
   libraryOpen: boolean;
   libraryItems: LibraryItem[];
   libraryLoading: boolean;
@@ -102,6 +113,12 @@ interface UiState {
   askConfirm: (title: string, text: string, onConfirm: () => void, confirmLabel?: string) => void;
   closeConfirm: () => void;
   setDimsVisible: (b: boolean) => void;
+  setSlotsVisible: (b: boolean) => void;
+  setShortcutsOpen: (b: boolean) => void;
+  assemblyMode: boolean;
+  assemblyIndex: number;
+  setAssemblyMode: (b: boolean) => void;
+  setAssemblyIndex: (i: number) => void;
   setLibraryOpen: (b: boolean) => void;
   setLibrary: (items: LibraryItem[], error?: string | null) => void;
   setLibraryLoading: (b: boolean) => void;
@@ -121,6 +138,10 @@ export const useUi = create<UiState>((set, get) => ({
   tweaksOpen: false,
   confirm: null,
   dimsVisible: loadDimsVisible(),
+  slotsVisible: loadSlotsVisible(),
+  shortcutsOpen: false,
+  assemblyMode: false,
+  assemblyIndex: 0,
   libraryOpen: false,
   libraryItems: [],
   libraryLoading: false,
@@ -182,6 +203,22 @@ export const useUi = create<UiState>((set, get) => ({
       // ignore
     }
   },
+
+  setSlotsVisible: (b) => {
+    set({ slotsVisible: b });
+    try {
+      localStorage.setItem(SLOTS_KEY, b ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  },
+
+  setShortcutsOpen: (b) => set({ shortcutsOpen: b }),
+
+  setAssemblyMode: (b) => set({ assemblyMode: b, assemblyIndex: 0 }),
+
+  setAssemblyIndex: (i) => set({ assemblyIndex: Math.max(0, i) }),
+
 
   setLibraryOpen: (b) => set({ libraryOpen: b, libraryError: null }),
 

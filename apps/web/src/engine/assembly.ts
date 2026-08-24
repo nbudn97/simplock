@@ -14,6 +14,28 @@ export interface AssemblyData {
   steps: AssemblyStep[];
 }
 
+/** объекты, которые подсвечивает режим «Сборка» на данном шаге */
+export interface StepFocus {
+  jointId: string;
+  panelIds: string[];
+}
+
+/**
+ * Фокус шага для подсветки в 3D: крепеж шага + все панели, которые он
+ * соединяет (роль хост/гость не важна — пользователь должен видеть узел целиком).
+ * Индекс вне диапазона даёт фокус последнего/первого шага (clamp).
+ */
+export function assemblyStepFocus(data: AssemblyData, index: number): StepFocus | null {
+  const steps = data.steps;
+  if (!steps.length) return null;
+  const i = Math.max(0, Math.min(index, steps.length - 1));
+  const step = steps[i];
+  return {
+    jointId: step.jointId,
+    panelIds: [...new Set(step.parts.map((p) => p.panelId))],
+  };
+}
+
 export function buildAssembly(panels: Panel[], joints: Record<string, Joint>): AssemblyData {
   const panelName = (id: string) => {
     const p = panels.find((x) => x.id === id);

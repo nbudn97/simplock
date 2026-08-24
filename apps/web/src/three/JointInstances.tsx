@@ -6,6 +6,7 @@ import { useUi } from '../store/uiStore';
 import { beginDrag } from './dragController';
 import { buildJointGeometries } from './jointGeometries';
 import { loadJointModels } from './jointModels';
+import { getAssemblyHighlight } from './assemblyHighlight';
 import type { JointType } from '../engine/types';
 import { JOINT_CAP } from '../engine/constants';
 
@@ -14,6 +15,9 @@ const JCAP = JOINT_CAP;
 const JOINT_COLOR = new THREE.Color('#5f5d6b');
 const JOINT_SEL = new THREE.Color('#ef7f1a');
 const JOINT_HOVER = new THREE.Color('#fecc00');
+// режим «Сборка»: крепеж текущего шага — жёлтый, остальные приглушены
+const JOINT_STEP = new THREE.Color('#fecc00');
+const JOINT_DIM = new THREE.Color('#3d3b45');
 
 const idNum = (id: string): number => {
   const m = /(\d+)\s*$/.exec(id);
@@ -26,6 +30,7 @@ export function JointInstances() {
   const selection = useScene((s) => s.selection);
   const hovered = useScene((s) => s.hovered);
   const version = useScene((s) => s.version);
+  const assemblyStep = useUi((s) => (s.assemblyMode ? s.assemblyIndex : -1));
 
   const [models, setModels] = useState<Record<JointType, THREE.BufferGeometry | null> | null>(null);
   const tweak = useUi((s) => s.jointTweak);
@@ -54,8 +59,8 @@ export function JointInstances() {
   useLayoutEffect(() => {
     dirty.current = true;
     // selection/hovered в зависимостях: клик должен подсвечивать крепёж сразу,
-    // а не после следующей мутации сцены
-  }, [version, geos, selection, hovered]);
+    // а не после следующей мутации сцены; assembly — переключение шага подсветки
+  }, [version, geos, selection, hovered, assemblyStep]);
 
   const byType = useMemo(() => {
     const ids = Object.keys(joints).sort(sortById);
@@ -82,7 +87,12 @@ export function JointInstances() {
           mesh.setMatrixAt(i, dummy.matrix);
           const sel = selection?.type === 'joint' && selection.id === ids[i];
           const hov = hovered === ids[i];
-          color.copy(sel ? JOINT_SEL : hov ? JOINT_HOVER : JOINT_COLOR);
+          const af = getAssemblyHighlight();
+          if (af?.active) {
+            color.copy(af.jointId === ids[i] ? JOINT_STEP : JOINT_DIM);
+          } else {
+            color.copy(sel ? JOINT_SEL : hov ? JOINT_HOVER : JOINT_COLOR);
+          }
           mesh.setColorAt(i, color);
         }
         mesh.instanceMatrix.needsUpdate = true;

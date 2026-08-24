@@ -3,6 +3,7 @@ import { useScene } from '../store/sceneStore';
 import { useUi } from '../store/uiStore';
 import { buildCutList } from '../engine/cost';
 import { buildAssembly } from '../engine/assembly';
+import { renderAssemblyFrames } from '../three/stepFrames';
 import { SHEET } from '../engine/constants';
 
 /** Иконка бренда — переплетённая лента (из фирменного стиля Simple) */
@@ -51,6 +52,8 @@ export function Toolbar() {
   const canRedo = useScene((s) => s.future.length > 0);
   const dimsVisible = useUi((s) => s.dimsVisible);
   const setDimsVisible = useUi((s) => s.setDimsVisible);
+  const slotsVisible = useUi((s) => s.slotsVisible);
+  const setSlotsVisible = useUi((s) => s.setSlotsVisible);
   const setLibraryOpen = useUi((s) => s.setLibraryOpen);
   const ui = useUi();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -93,6 +96,16 @@ export function Toolbar() {
     ui.setInstructionsOpen(true);
     ui.setInstructionsText(steps.map((s) => s.text));
     ui.setInstructionsLoading(true);
+
+    // кадры реальных 3D-моделей (клиентский рендер, как в рабочем окне).
+    // При сбое WebGL/моделей — запрос без кадров, бэкенд построит векторный вид.
+    let frames: string[] | undefined;
+    try {
+      frames = await renderAssemblyFrames(panels, joints, steps);
+    } catch (e) {
+      console.error('renderAssemblyFrames:', e);
+    }
+
     try {
       const res = await fetch('/api/v1/instructions', {
         method: 'POST',
@@ -100,6 +113,7 @@ export function Toolbar() {
         body: JSON.stringify({
           panels: Object.values(panels),
           joints: Object.values(joints),
+          frames,
         }),
       });
       if (!res.ok) throw new Error(String(res.status));
@@ -140,11 +154,26 @@ export function Toolbar() {
         >
           Размеры (ЕСКД)
         </button>
+        <button
+          className={slotsVisible ? 'btn on' : 'btn'}
+          onClick={() => setSlotsVisible(!slotsVisible)}
+          title="Зелёные конусы — свободные пазы крепежей, тёмные — занятые"
+        >
+          Пазы
+        </button>
         <button className="btn primary" onClick={generateCutlist}>
           Сгенерировать раскладку
         </button>
         <button className="btn primary" onClick={generateInstructions}>
           Инструкция по сборке
+        </button>
+        <button
+          className={ui.assemblyMode ? 'btn on' : 'btn'}
+          onClick={() => ui.setAssemblyMode(!ui.assemblyMode)}
+          disabled={!Object.keys(joints).length}
+          title="Пошаговая сборка: подсветка следующего узла прямо в сцене"
+        >
+          Сборка
         </button>
         <button className="btn" onClick={() => setLibraryOpen(true)}>
           Библиотека изделий
@@ -173,6 +202,13 @@ export function Toolbar() {
             e.target.value = '';
           }}
         />
+        <button
+          className="btn"
+          onClick={() => useUi.getState().setShortcutsOpen(true)}
+          title="Горячие клавиши (? или F1)"
+        >
+          ?
+        </button>
       </div>
     </div>
   );

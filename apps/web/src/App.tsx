@@ -3,7 +3,7 @@ import { Toolbar } from './ui/Toolbar';
 import { Catalog } from './ui/Catalog';
 import { Inspector } from './ui/Inspector';
 import { CostPanel } from './ui/CostPanel';
-import { CutlistModal, InstructionsModal, ConfirmModal } from './ui/Modals';
+import { CutlistModal, InstructionsModal, ConfirmModal, ShortcutsModal } from './ui/Modals';
 import { LibraryModal } from './ui/LibraryModal';
 import { WarningsPanel } from './ui/WarningsPanel';
 import { SceneTree } from './ui/SceneTree';
@@ -55,9 +55,19 @@ export default function App() {
         return;
       }
       if (e.key === 'Escape') {
-        // баннер вьюпорта обещает «Esc — отмена»: выходим из режима установки крепежа
         const ui = useUi.getState();
+        // сначала закрываем шпаргалку, затем режим установки крепежа
+        if (ui.shortcutsOpen) {
+          ui.setShortcutsOpen(false);
+          return;
+        }
+        // баннер вьюпорта обещает «Esc — отмена»: выходим из режима установки крепежа
         if (ui.placeMode) ui.setPlaceMode(null);
+        return;
+      }
+      if (e.key === '?' || e.key === 'F1') {
+        e.preventDefault();
+        useUi.getState().setShortcutsOpen(true);
         return;
       }
       if (e.key === 'Delete' || e.key === 'Backspace') {
@@ -117,6 +127,7 @@ export default function App() {
       <CutlistModal />
       <InstructionsModal />
       <LibraryModal />
+      <ShortcutsModal />
       <ConfirmModal />
     </div>
   );

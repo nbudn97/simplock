@@ -80,6 +80,44 @@ describe('validateScene', () => {
     expect(validateScene(panels, jointsOk).filter((i) => i.kind === 'seat-conflict')).toEqual([]);
   });
 
+  it('боковой захват (§32): панель сидит продольной кромкой — не конфликт (регресс «стол-стеллаж»)', () => {
+    // неквадратная панель 600×320: при посадке длинным краем экстент вдоль
+    // входа = ШИРИНА/2 (160), а не длина/2 (300) — старый критерий валидации
+    // давал ложный конфликт, маскировавшийся только квадратными панелями
+    const s = useScene.getState();
+    const shelfId = s.addPanel(500, 400);
+    useScene.getState().mountJoint('L', shelfId, 1);
+    const st = useScene.getState();
+    const jid = Object.keys(st.joints)[0];
+    const j = st.joints[jid];
+    const sdB = JOINT_DEFS.L.slots.find((x) => x.id === 'B')!;
+    const stop = vadd(j.position, rotateLocal(j.rotation, sdB.snapPoint));
+    const entryW = rotateLocal(j.rotation, sdB.entry);
+    const runW = rotateLocal(j.rotation, sdB.run);
+    // центр панели: от упора вдоль входа на ширину/2 (320/2), сдвиг вдоль паза для определённости
+    const pos = vadd(vadd(stop, mulS(entryW, 160)), mulS(runW, -40));
+    const back: Panel = {
+      id: 'pBack',
+      actual: { length: 600, width: 320 },
+      thickness: 16,
+      position: pos,
+      rotation: j.rotation,
+    };
+    const joints = clone(st.joints);
+    joints[jid].slots.B.occupiedBy = { panelId: 'pBack', edge: 0 };
+    expect(
+      validateScene({ ...clone(st.panels), pBack: back }, joints).filter((i) => i.kind === 'seat-conflict'),
+    ).toEqual([]);
+
+    // панель отодвинута вдоль входа на 100 мм — настоящий конфликт возвращается
+    const far: Panel = { ...back, position: vadd(pos, mulS(entryW, 100)) };
+    const conflicts = validateScene({ ...clone(st.panels), pBack: far }, joints).filter(
+      (i) => i.kind === 'seat-conflict',
+    );
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0].message).toContain('pBack');
+  });
+
   it('битые ссылки после порчи данных — error', () => {
     const s = useScene.getState();
     const shelfId = s.addPanel(500, 400);

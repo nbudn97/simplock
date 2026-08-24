@@ -112,11 +112,12 @@ def quote(req: QuoteRequest):
 class InstructionsRequest(BaseModel):
     panels: List[Dict[str, Any]]
     joints: List[Dict[str, Any]]
+    frames: List[str] = None  # base64-JPEG: [0] титул, [i+1] шаг i (опционально)
 
 
 @app.post("/api/v1/instructions")
 def instructions(req: InstructionsRequest):
-    pdf = build_pdf(req.panels, req.joints)
+    pdf = build_pdf(req.panels, req.joints, req.frames)
     return Response(
         content=pdf,
         media_type="application/pdf",
@@ -134,6 +135,61 @@ class LibraryItemIn(BaseModel):
 @app.get("/api/v1/library")
 def library_list():
     return _load_library()
+
+
+@app.get("/api/v1/library/export")
+def library_export():
+    """Вся библиотека одним JSON-файлом (бэкап / перенос между машинами)."""
+    payload = json.dumps(_load_library(), ensure_ascii=False, indent=2)
+    return Response(
+        content=payload,
+        media_type="application/json",
+        headers={"Content-Disposition": 'attachment; filename="simple-library.json"'},
+    )
+
+
+class LibraryImportItem(BaseModel):
+    name: str
+    description: str = ""
+    panels: List[Dict[str, Any]] = []
+    joints: List[Dict[str, Any]] = []
+
+
+class LibraryImportRequest(BaseModel):
+    items: List[LibraryImportItem]
+
+
+@app.post("/api/v1/library/import")
+def library_import(req: LibraryImportRequest):
+    """Импорт изделий из файла: каждому выдаётся новый id, имена сохраняются."""
+    if not req.items:
+        return {"ok": True, "imported": 0}
+    items = _load_library()
+    existing_names = {i.get("name") for i in items}
+    now = datetime.datetime.now().isoformat(timespec="seconds")
+    for it in req.items:
+        name = it.name
+        if name in existing_names:
+            suffix = " (импорт)"
+            candidate = f"{name}{suffix}"
+            n = 2
+            while candidate in existing_names:
+                candidate = f"{name}{suffix} {n}"
+                n += 1
+            name = candidate
+        items.append(
+            {
+                "id": uuid.uuid4().hex[:8],
+                "name": name,
+                "description": it.description,
+                "panels": it.panels,
+                "joints": it.joints,
+                "createdAt": now,
+            }
+        )
+        existing_names.add(name)
+    _save_library(items)
+    return {"ok": True, "imported": len(req.items)}
 
 
 @app.post("/api/v1/library")

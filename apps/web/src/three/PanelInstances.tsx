@@ -5,6 +5,7 @@ import { useScene } from '../store/sceneStore';
 import { useUi } from '../store/uiStore';
 import { beginDrag, isDragging } from './dragController';
 import { setPlaceHover } from './placeHoverState';
+import { getAssemblyHighlight } from './assemblyHighlight';
 import { nearestEdge } from '../engine/panelGeometry';
 import { PANEL_CAP } from '../engine/constants';
 import { woodTexture } from './woodTexture';
@@ -16,6 +17,9 @@ const CAP = PANEL_CAP;
 const WOOD = new THREE.Color('#ffffff');
 const WOOD_SEL = new THREE.Color('#ef7f1a');
 const WOOD_HOVER = new THREE.Color('#ffe3c4');
+// режим «Сборка»: детали текущего шага — жёлтые, остальная сцена приглушена
+const STEP_PANEL = new THREE.Color('#fecc00');
+const DIM_PANEL = new THREE.Color('#8d8899');
 
 /** p2 < p10 (по числовому суффиксу) */
 const idNum = (id: string): number => {
@@ -29,6 +33,7 @@ export function PanelInstances() {
   const selection = useScene((s) => s.selection);
   const hovered = useScene((s) => s.hovered);
   const version = useScene((s) => s.version);
+  const assemblyStep = useUi((s) => (s.assemblyMode ? s.assemblyIndex : -1));
 
   const meshRef = useRef<THREE.InstancedMesh>(null!);
   const dummy = useMemo(() => new THREE.Object3D(), []);
@@ -50,8 +55,8 @@ export function PanelInstances() {
     const ry = Math.max(0.5, Math.round(avg(wids) / 400));
     map.repeat.set(rx, ry);
     // selection/hovered в зависимостях: клик должен подсвечивать панель сразу,
-    // а не после следующей мутации сцены
-  }, [version, ids, panels, map, selection, hovered]);
+    // а не после следующей мутации сцены; assembly — переключение шага подсветки
+  }, [version, ids, panels, map, selection, hovered, assemblyStep]);
 
   useFrame(() => {
     if (!dirty.current) return;
@@ -72,7 +77,12 @@ export function PanelInstances() {
 
         const sel = selection?.type === 'panel' && selection.id === ids[i];
         const hov = hovered === ids[i];
-        color.copy(sel ? WOOD_SEL : hov ? WOOD_HOVER : WOOD);
+        const af = getAssemblyHighlight();
+        if (af?.active) {
+          color.copy(af.panelIds.includes(ids[i]) ? STEP_PANEL : DIM_PANEL);
+        } else {
+          color.copy(sel ? WOOD_SEL : hov ? WOOD_HOVER : WOOD);
+        }
         mesh.setColorAt(i, color);
       }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useUi } from '../store/uiStore';
 import { useScene } from '../store/sceneStore';
 import type { LibraryItem } from '../store/uiStore';
@@ -6,7 +6,9 @@ import type { LibraryItem } from '../store/uiStore';
 export function LibraryModal() {
   const ui = useUi();
   const loadFromFile = useScene((s) => s.loadFromFile);
+  const setMessage = useScene((s) => s.setMessage);
   const [name, setName] = useState('');
+  const importRef = useRef<HTMLInputElement>(null);
 
   const refresh = async () => {
     ui.setLibraryLoading(true);
@@ -59,6 +61,55 @@ export function LibraryModal() {
       await refresh();
     } catch {
       ui.setLibrary([], 'Не удалось сохранить: бэкенд недоступен');
+    }
+  };
+
+  /** вся библиотека одним JSON-файлом (бэкап / перенос) */
+  const exportFile = async () => {
+    try {
+      const res = await fetch('/api/v1/library/export');
+      if (!res.ok) throw new Error(String(res.status));
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'simple-library.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      ui.setLibraryError('Экспорт недоступен: бэкенд не отвечает');
+    }
+  };
+
+  /** импорт файла библиотеки: каждому изделию сервер выдаёт новый id */
+  const importFile = async (file: File) => {
+    ui.setLibraryError(null);
+    let items: unknown;
+    try {
+      items = JSON.parse(await file.text());
+    } catch {
+      ui.setLibraryError('Файл не читается как JSON');
+      return;
+    }
+    // допускаем и «сырой» массив, и обёртку {items:[...]} из нашего экспорта
+    const arr = Array.isArray(items) ? items : (items as { items?: unknown })?.items;
+    if (!Array.isArray(arr)) {
+      ui.setLibraryError('Ожидается массив изделий (файл экспорта библиотеки)');
+      return;
+    }
+    ui.setLibraryLoading(true);
+    try {
+      const res = await fetch('/api/v1/library/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: arr }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const out = (await res.json()) as { imported: number };
+      await refresh();
+      setMessage(out.imported > 0 ? `Импортировано изделий: ${out.imported}` : 'В файле нет изделий');
+    } catch {
+      ui.setLibrary([], 'Импорт недоступен: бэкенд не отвечает (порт 8000)');
     }
   };
 
@@ -142,7 +193,31 @@ export function LibraryModal() {
         {ui.libraryLoading && <p className="hint">Загрузка…</p>}
 
         <div className="divider" />
-        <label>Сохранённые изделия</label>
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8 }}>
+          <label style={{ margin: 0 }}>Сохранённые изделия</label>
+          <span style={{ flex: 1 }} />
+          <button className="btn small" onClick={exportFile} title="Скачать всю библиотеку JSON-файлом">
+            Экспорт в файл
+          </button>
+          <button
+            className="btn small"
+            onClick={() => importRef.current?.click()}
+            title="Добавить изделия из файла (каждому — новый id)"
+          >
+            Импорт из файла
+          </button>
+          <input
+            ref={importRef}
+            type="file"
+            accept="application/json"
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) importFile(f);
+              e.target.value = '';
+            }}
+          />
+        </div>
         {!ui.libraryLoading && ui.libraryItems.length === 0 && !ui.libraryError && (
           <p className="hint">Пока пусто. Создайте изделие и сохраните его в библиотеку.</p>
         )}

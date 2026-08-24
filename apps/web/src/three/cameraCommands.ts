@@ -38,12 +38,13 @@ export function fitPose(
   dir: THREE.Vector3,
   fovDeg: number,
   aspect: number,
+  margin = MARGIN,
 ): { position: THREE.Vector3; target: THREE.Vector3 } {
   const target = box.min.clone().add(box.max).multiplyScalar(0.5);
   const radius = Math.max(box.min.clone().sub(box.max).length() / 2, 1);
   const halfY = ((fovDeg / 2) * Math.PI) / 180;
   const halfX = Math.atan(Math.tan(halfY) * Math.max(aspect, 0.01));
-  const dist = (radius / Math.sin(Math.min(halfY, halfX))) * MARGIN;
+  const dist = (radius / Math.sin(Math.min(halfY, halfX))) * margin;
   return { position: target.clone().add(dir.clone().normalize().multiplyScalar(dist)), target };
 }
 

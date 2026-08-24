@@ -7,7 +7,9 @@ import { PanelInstances } from './PanelInstances';
 import { JointInstances } from './JointInstances';
 import { SnapPreview } from './SnapPreview';
 import { PlacePreview } from './PlacePreview';
+import { SlotMarkers } from './SlotMarkers';
 import { DimensionsOverlay } from './DimensionsOverlay';
+import { AssemblyPanel } from '../ui/AssemblyPanel';
 import { viewportState, requestCamera } from './viewportState';
 import { cameraPose } from './cameraCommands';
 import { isDragging } from './dragController';
@@ -67,8 +69,23 @@ function Controls() {
 
 export function Viewport() {
   const selection = useScene((s) => s.selection);
+  const panels = useScene((s) => s.panels);
+  const joints = useScene((s) => s.joints);
+  const hovered = useScene((s) => s.hovered);
   const placeMode = useUi((s) => s.placeMode);
   const productMode = useUi((s) => s.productMode);
+  const empty = Object.keys(panels).length === 0 && Object.keys(joints).length === 0;
+
+  // карточка состава наведённого крепежа: какие пазы заняты, какие свободны
+  const hoverJoint = hovered && joints[hovered] ? joints[hovered] : null;
+  const jointTip = (() => {
+    if (!hoverJoint) return null;
+    const parts: string[] = [];
+    for (const [sid, sl] of Object.entries(hoverJoint.slots)) {
+      parts.push(sl.occupiedBy ? `${sid}→${sl.occupiedBy.panelId}` : `${sid} свободен`);
+    }
+    return `${hoverJoint.type} ${hoverJoint.id} · ${parts.join(' · ')}`;
+  })();
 
   return (
     <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
@@ -110,12 +127,45 @@ export function Viewport() {
         />
         <PanelInstances />
         <JointInstances />
+        <SlotMarkers />
         <SnapPreview />
         <PlacePreview />
         <LiveState />
         <Controls />
       </Canvas>
       <DimensionsOverlay />
+      <AssemblyPanel />
+      {jointTip && (
+        <div className="joint-tip" style={{ pointerEvents: 'none' }}>
+          {jointTip}
+        </div>
+      )}
+      {empty && (
+        <div className="empty-hint">
+          <div className="empty-card">
+            <h3>Сцена пуста</h3>
+            <p className="hint">
+              Начните с готового примера, добавьте первую панель или откройте библиотеку изделий.
+            </p>
+            <div className="empty-actions">
+              <button
+                className="btn primary"
+                onClick={() => {
+                  useScene.getState().loadDemo();
+                }}
+              >
+                Демо: стойка + Cube Rule
+              </button>
+              <button className="btn" onClick={() => useScene.getState().addPanel(500, 400)}>
+                + Добавить панель
+              </button>
+              <button className="btn" onClick={() => useUi.getState().setLibraryOpen(true)}>
+                Библиотека
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="cam-buttons">
         <button onClick={() => requestCamera({ kind: 'preset', view: 'iso' })} title="Изометрия">
           Изо

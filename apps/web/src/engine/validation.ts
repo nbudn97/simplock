@@ -1,7 +1,7 @@
 import type { Joint, Panel } from './types';
 import { JOINT_DEFS } from './constants';
 import { add, cross, dot, sub } from './math';
-import { rotateLocal } from './snapping';
+import { rotateLocal, slotGuestExtent } from './snapping';
 
 /**
  * Валидация сцены — чистые проверки поверх данных (без Three.js).
@@ -91,7 +91,10 @@ export function validateScene(panels: Record<string, Panel>, joints: Record<stri
       const normW = cross(entryW, runW);
       const stop = add(j.position, rotateLocal(j.rotation, sd.snapPoint));
       const rel = sub(p.position, stop);
-      const half = p.actual.length / 2;
+      // экстент зависит от типа захвата (§32): торцем — длина, продольной
+      // кромкой — ШИРИНА. Иначе боковой захват даёт ложный конфликт
+      // (маскировалось только квадратными панелями, как p55 в «Тумбе 2х1»)
+      const half = slotGuestExtent(j, sd.id, p) / 2;
       const offEntry = Math.abs(dot(rel, entryW) - half);
       const offNormal = Math.abs(dot(rel, normW));
       if (offEntry > SEAT_TOL || offNormal > SEAT_TOL) {

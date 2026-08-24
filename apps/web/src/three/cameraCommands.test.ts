@@ -62,4 +62,14 @@ describe('cameraCommands', () => {
       wide.position.distanceTo(wide.target),
     );
   });
+
+  it('меньший margin ставит камеру ближе — изделие крупнее (кадры PDF)', () => {
+    const box = sceneBox({});
+    const dir = new THREE.Vector3(1, 1, -1);
+    const tight = fitPose(box, dir, 45, 1, 1.05);
+    const loose = fitPose(box, dir, 45, 1, 1.25);
+    expect(tight.position.distanceTo(tight.target)).toBeLessThan(
+      loose.position.distanceTo(loose.target),
+    );
+  });
 });
