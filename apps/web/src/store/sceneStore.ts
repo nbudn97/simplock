@@ -723,7 +723,8 @@ export const useScene = create<SceneState>((set, get) => ({
   },
 
   // Первый шаг сборки стеллажа из PDF: полка, по два L-крепежа на каждый торец,
-  // стенки встают в свободные пазы, сверху — T-крепежи под следующий ярус.
+  // стенки встают в свободные пазы; сверху — по два T-крепежа на каждую стенку,
+  // развёрнутых зеркально так, что их центральный паз смотрит внутрь конструкции.
   loadDemo: () => {
     const pre = snapshotFrom(get());
     suppressHistory = true;
@@ -737,10 +738,16 @@ export const useScene = create<SceneState>((set, get) => ({
       }
 
       const walls = [get().addPanel(400, 400), get().addPanel(400, 400)];
+      const tJoints: string[] = [];
       for (const w of walls) {
         const eg = panelEdges(get().panels[w])[1];
-        for (const t of [0.08, 0.92]) get().mountJoint('T', w, 1, lerp(eg.start, eg.end, t));
+        for (const t of [0.08, 0.92]) {
+          const jid = get().mountJoint('T', w, 1, lerp(eg.start, eg.end, t));
+          if (jid) tJoints.push(jid);
+        }
       }
+      // зеркальный разворот: центральный паз (S) направляем к центру полки
+      for (const id of tJoints) get().flipJoint(id);
     } finally {
       suppressHistory = false;
     }
@@ -754,7 +761,8 @@ export const useScene = create<SceneState>((set, get) => ({
         selection: null,
         version: get().version + 1,
         dirty: true,
-        message: 'Демо: полка + 2 стенки на L-крепежах, сверху T-крепежи под следующий ярус — жмите «+ Добавить панель».',
+        message:
+          'Демо: полка + 2 стенки на L-крепежах, сверху T-крепежи центральным пазом внутрь — жмите «+ Добавить панель».',
       };
     });
   },

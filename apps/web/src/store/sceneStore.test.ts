@@ -496,6 +496,30 @@ describe('sceneStore', () => {
     }
   });
 
+  it('Демо: 4 T-крепежа развёрнуты центральным пазом (S) внутрь конструкции', () => {
+    const s = useScene.getState();
+    s.loadDemo();
+    const st = useScene.getState();
+
+    const tJoints = Object.values(st.joints).filter((j) => j.type === 'T');
+    expect(tJoints.length).toBe(4);
+
+    // базовая полка — единственная 500×400
+    const shelf = Object.values(st.panels).find((p) => p.actual.length === 500)!;
+    const sdS = JOINT_DEFS.T.slots.find((x) => x.id === 'S')!;
+
+    for (const j of tJoints) {
+      const entryW = rotateLocal(j.rotation, sdS.entry);
+      // «внутрь конструкции» = горизонтально, перпендикулярно плоскости стенки,
+      // в сторону полки: чистая ось X без вертикальной и продольной составляющих
+      expect(Math.abs(entryW.x)).toBeGreaterThan(0.99);
+      expect(Math.abs(entryW.y)).toBeLessThan(0.05);
+      expect(Math.abs(entryW.z)).toBeLessThan(0.05);
+      // знак — в сторону центра полки
+      expect(Math.sign(entryW.x)).toBe(Math.sign(shelf.position.x - j.position.x));
+    }
+  });
+
   it('resizePanel: панель-продолжение в T-крепеже не тянет высоту стенок (разный размер → не группа)', () => {
     const s = useScene.getState();
     s.loadDemo();
