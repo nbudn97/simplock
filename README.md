@@ -21,9 +21,9 @@ npm run dev
 ```bash
 cd apps/backend
 pip install -r requirements.txt
-python -m uvicorn app.main:app --port 8000
+python -m uvicorn app.main:app --port 8200
 ```
-Vite проксирует `/api/*` на `localhost:8000`. Без бэкенда конструктор работает, кнопки «Сгенерировать раскладку» и «Инструкция» покажут fallback.
+Vite проксирует `/api/*` на `localhost:8200`. Порт 8200 выбран, потому что 8000–8011 могут быть заняты другим проектом пользователя (NIK2). Если нужен другой порт — правка одна: `apps/web/vite.config.ts` (`server.proxy['/api'].target`) и перезапуск `npm run dev`. Без бэкенда конструктор работает, кнопки «Сгенерировать раскладку» и «Инструкция» покажут fallback.
 
 ### Проверки
 ```bash

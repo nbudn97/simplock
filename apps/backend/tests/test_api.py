@@ -206,8 +206,8 @@ def test_pdf_builds_bytes():
     assert pdf.startswith(b"%PDF")
 
 
-def test_pdf_page_count_and_host_detection():
-    """Титул + страница на каждый крепеж; хост-паз T — слот L (не гость R/S)."""
+def test_pdf_page_count_and_steps():
+    """Число страниц = титул + шаги; шаги покрывают все панели."""
     def panel(pid):
         return {
             "id": pid,
@@ -217,64 +217,96 @@ def test_pdf_page_count_and_host_detection():
             "rotation": {"x": 0, "y": 0, "z": 0, "w": 1},
         }
 
-    def joint(jid, jtype, host_pid, guest_pid):
-        slots = {k: {"id": k, "occupiedBy": None} for k in {"L": "AB", "T": "LRS", "X": "PXNXNYPY"}[jtype]}
-        for sid in slots:
-            slots[sid]["id"] = sid
-        slots[_host_of(jtype)]["occupiedBy"] = {"panelId": host_pid, "edge": 1}
-        if guest_pid:
-            guest_slot = {"L": "B", "T": "R", "X": "NX"}[jtype]
-            slots[guest_slot]["occupiedBy"] = {"panelId": guest_pid, "edge": 3}
-        return {
-            "id": jid,
-            "type": jtype,
-            "position": {"x": 0, "y": 8, "z": 0},
-            "slots": slots,
-        }
-
-    def _host_of(t):
-        return {"L": "A", "T": "L", "X": "PX"}[t]
-
     panels = [panel("p1"), panel("p2"), panel("p3")]
     joints = [
-        joint("j1", "T", "p1", "p2"),
-        joint("j2", "L", "p2", None),
+        {
+            "id": "j1", "type": "L", "position": {"x": 0, "y": 8, "z": 0},
+            "slots": {
+                "A": {"id": "A", "occupiedBy": {"panelId": "p1", "edge": 1}},
+                "B": {"id": "B", "occupiedBy": None},
+            },
+        },
     ]
     pdf = build_pdf(panels, joints)
     assert pdf.startswith(b"%PDF")
     # "/Type /Pages" (корень дерева) содержит подстроку "/Type /Page" — вычитаем
     pages = pdf.count(b"/Type /Page") - pdf.count(b"/Type /Pages")
-    assert pages == len(joints) + 1, f"титул + шаги, получено {pages}"
 
-    # тексты шагов: у T хост p1, у L хост p2
     from app.pdf_out import build_steps
 
-    steps = build_steps(joints)
-    assert steps[0]["host"]["panelId"] == "p1"
-    assert [g["slotId"] for g in steps[0]["guests"]] == ["R"]
-    assert steps[1]["host"]["panelId"] == "p2"
-    assert steps[1]["guests"] == []
+    steps = build_steps(panels, joints)
+    # fallback: ни одной горизонтальной панели — каждая панель отдельным шагом
+    assert [s["newPanels"] for s in steps] == [["p1"], ["p2"], ["p3"]]
+    assert pages == len(steps) + 1, f"титул + шаги, получено {pages}"
+
+
+def test_build_steps_shelf_rack_2x2_10_steps():
+    """Каноническая последовательность пользователя для «Стеллаж 2х2»."""
+    import json
+    import os
+
+    from app.pdf_out import build_steps
+
+    path = os.path.join(os.path.dirname(__file__), "..", "data", "library.json")
+    if not os.path.isfile(path):
+        pytest.skip("нет data/library.json")
+    data = json.load(open(path, encoding="utf-8"))
+    item = next(m for m in data if "2х2" in m["name"] or "2x2" in m["name"])
+    steps = build_steps(item["panels"], item["joints"])
+
+    assert len(steps) == 8
+    assert [s["kind"] for s in steps] == [
+        "panel", "panel", "group",
+        "panel", "panel", "group",
+        "panel", "panel",
+    ]
+    assert [[*s["newPanels"]] for s in steps] == [
+        ["p1"], ["p7"], ["p6", "p8", "p11"],
+        ["p21"], ["p19"], ["p20", "p22", "p18"],
+        ["p27"], ["p28"],
+    ]
+    assert sorted(steps[0]["newJoints"]) == ["j2", "j3", "j4", "j5"]
+    assert sorted(steps[1]["newJoints"]) == ["j10", "j9"]
+    assert sorted(steps[3]["newJoints"]) == ["j14", "j15", "j16", "j17"]
+    assert sorted(steps[4]["newJoints"]) == ["j12", "j13", "j16", "j17"]
+    assert sorted(steps[6]["newJoints"]) == ["j23", "j24"]
+    assert sorted(steps[7]["newJoints"]) == ["j25", "j26"]
+    for i in (2, 5):
+        assert steps[i]["newJoints"] == []
+
+    def slots(i):
+        return sorted(f"{g['jointId']}:{g['slotId']}" for g in steps[i]["greenSlots"])
+
+    assert slots(2) == sorted(["j2:B", "j3:B", "j4:S", "j5:S", "j9:B", "j10:B"])
+    assert slots(5) == sorted(["j12:R", "j13:R", "j14:R", "j15:R", "j16:NX", "j17:NX"])
+    for i in (0, 1, 3, 4, 6, 7):
+        assert steps[i]["greenSlots"] == []
 
 
 def test_step_scene_grows_monotonically():
     """Сцена страницы i = панели шагов 1..i: растёт и покрывает всё к финалу."""
     from app.pdf_out import _step_scene_ids, build_steps
 
-    def joint(jid, host_pid, guest_pid, y):
-        slots = {
-            "A": {"id": "A", "occupiedBy": {"panelId": host_pid, "edge": 1}},
-            "B": {"id": "B", "occupiedBy": {"panelId": guest_pid, "edge": 3} if guest_pid else None},
+    def panel(pid):
+        return {
+            "id": pid,
+            "actual": {"length": 400, "width": 400},
+            "thickness": 16,
+            "position": {"x": 0, "y": 8, "z": 0},
+            "rotation": {"x": 0, "y": 0, "z": 0, "w": 1},
         }
-        return {"id": jid, "type": "L", "position": {"x": 0, "y": y, "z": 0}, "slots": slots}
 
-    joints = [joint("j1", "p1", "p2", 8), joint("j2", "p3", None, 500)]
-    steps = build_steps(joints)
+    panels = [panel("p1"), panel("p2"), panel("p3")]
+    joints = []
+    steps = build_steps(panels, joints)
 
     s1 = _step_scene_ids(steps, 0)
     s2 = _step_scene_ids(steps, 1)
-    assert set(s1) == {"p1", "p2"}
-    assert set(s2) == {"p1", "p2", "p3"}, "к последнему шагу собраны все панели"
-    assert len(s2) > len(s1) >= 2
+    s3 = _step_scene_ids(steps, 2)
+    assert set(s1) == {"p1"}
+    assert set(s2) == {"p1", "p2"}
+    assert set(s3) == {"p1", "p2", "p3"}, "к последнему шагу собраны все панели"
+    assert len(s3) > len(s2) > len(s1) >= 1
 
 
 # минимальный валидный PNG 1×1 (для теста встраивания кадров в PDF)
@@ -323,8 +355,10 @@ def test_pdf_with_frames_embeds_images():
     frames = [TINY_PNG, TINY_PNG]
     pdf = build_pdf(panels, joints, frames)
     assert pdf.startswith(b"%PDF")
+    from app.pdf_out import build_steps
+
     pages = pdf.count(b"/Type /Page") - pdf.count(b"/Type /Pages")
-    assert pages == 2  # титул + 1 шаг
+    assert pages == len(build_steps(panels, joints)) + 1
     assert len(pdf) > 500
 
     # без кадров — прежний векторный путь тоже работает

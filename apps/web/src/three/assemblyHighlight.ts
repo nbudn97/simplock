@@ -1,6 +1,7 @@
-import type { StepFocus } from '../engine/assembly';
-
-export interface AssemblyHighlight extends StepFocus {
+/** объекты, которые подсвечивает режим «Сборка» на данном шаге */
+export interface AssemblyHighlight {
+  jointIds: string[];
+  panelIds: string[];
   active: boolean;
 }
 

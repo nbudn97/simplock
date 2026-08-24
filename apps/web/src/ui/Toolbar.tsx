@@ -81,14 +81,14 @@ export function Toolbar() {
         waste: 0,
         svg: '',
         sheets: [],
-        error: 'Бэкенд недоступен. Запустите FastAPI: uvicorn app.main:app (порт 8000)',
+        error: 'Бэкенд недоступен. Запустите FastAPI: uvicorn app.main:app (порт 8200)',
       });
     }
     ui.setCutlistLoading(false);
   };
 
   const generateInstructions = async () => {
-    const { steps } = buildAssembly(Object.values(panels), joints);
+    const { steps } = buildAssembly(panels, joints);
     if (!steps.length) {
       setMessage('Нет соединений — нечего собирать');
       return;

@@ -2,15 +2,19 @@ import * as THREE from 'three';
 import { loadJointModels } from './jointModels';
 import { woodTexture } from './woodTexture';
 import { fitPose, VIEW_DIRS } from './cameraCommands';
+import { JOINT_DEFS } from '../engine/constants';
 import type { Joint, JointType, Panel } from '../engine/types';
-import type { AssemblyStep } from '../engine/assembly';
+import type { AssemblyStep, GreenSlot } from '../engine/assembly';
 
 /**
  * Клиентский рендер «кадров» PDF-инструкции: реальные .glb-модели крепежей
  * и панели с текстурой дуба — тот же вид, что в рабочем окне конструктора.
- * Возвращает массив base64-JPEG: [0] — полное изделие (титул), [i+1] — кадр
- * шага i (накопительная подсборка, текущий крепёж оранжевым, новые панели
- * тонированы). Скрытый WebGL-рендерер уничтожается после отдачи кадров.
+ * Кадры строятся по данным шагов новой логики (engine/assembly):
+ *  - [0] — полное изделие (титул);
+ *  - [i+1] — кадр шага i: новые панели жёлтым, новые крепежи оранжевыми,
+ *    зелёные конусы на свободных пазах целевых крепежей (greenSlots),
+ *    остальное — уже собранное.
+ * Скрытый WebGL-рендерер уничтожается после отдачи кадров.
  */
 
 // Пропорция кадра близка к рамке картинки в PDF (~0.94): титул 0.91, шаги 0.98 —
@@ -26,6 +30,7 @@ const JOINT_BASE = new THREE.Color('#5f5d6b');
 const JOINT_STEP = new THREE.Color('#ef7f1a');
 const PANEL_HL = new THREE.Color('#ef7f1a');
 const PANEL_BASE = new THREE.Color('#ffffff'); // текстура дуба видна как есть
+const GREEN = new THREE.Color('#5b8c3e');
 
 export interface FrameOptions {
   width?: number;
@@ -43,9 +48,8 @@ function cumulative(steps: AssemblyStep[], i: number): { panelIds: Set<string>; 
   const panelIds = new Set<string>();
   const jointIds = new Set<string>();
   for (let k = 0; k <= i; k++) {
-    const s = steps[k];
-    jointIds.add(s.jointId);
-    for (const p of s.parts) if (p.panelId) panelIds.add(p.panelId);
+    for (const p of steps[k].newPanels) panelIds.add(p);
+    for (const j of steps[k].newJoints) jointIds.add(j);
   }
   return { panelIds, jointIds };
 }
@@ -70,9 +74,9 @@ export async function renderAssemblyFrames(
 
   const scene = new THREE.Scene();
   scene.add(new THREE.AmbientLight(0xffffff, 0.75));
-  const dir = new THREE.DirectionalLight(0xffffff, 1.4);
-  dir.position.set(2000, 2500, 1500);
-  scene.add(dir);
+  const dirLight = new THREE.DirectionalLight(0xffffff, 1.4);
+  dirLight.position.set(2000, 2500, 1500);
+  scene.add(dirLight);
   const camera = new THREE.PerspectiveCamera(FOV, W / H, 1, 60000);
 
   // материалы на каждый меш — цвет красим по-кадрово
@@ -102,12 +106,40 @@ export async function renderAssemblyFrames(
     jointMeshes[id] = m;
   }
 
+  // зелёные конусы на свободных пазах целевых крепежей (по всем greenSlots шагов)
+  const UP = new THREE.Vector3(0, 1, 0);
+  const slotDir = new THREE.Vector3();
+  const coneGeos = new Map<string, { mesh: THREE.Mesh; pos: THREE.Vector3; quat: THREE.Quaternion }>();
+  for (const st of steps) {
+    for (const gs of st.greenSlots as GreenSlot[]) {
+      const key = `${gs.jointId}:${gs.slotId}`;
+      if (coneGeos.has(key)) continue;
+      const j = joints[gs.jointId];
+      if (!j) continue;
+      const sd = JOINT_DEFS[j.type].slots.find((x) => x.id === gs.slotId);
+      if (!sd) continue;
+      const q = new THREE.Quaternion(j.rotation.x, j.rotation.y, j.rotation.z, j.rotation.w);
+      const stop = new THREE.Vector3(sd.snapPoint.x, sd.snapPoint.y, sd.snapPoint.z).applyQuaternion(q).add(new THREE.Vector3(j.position.x, j.position.y, j.position.z));
+      const entry = new THREE.Vector3(sd.entry.x, sd.entry.y, sd.entry.z).applyQuaternion(q).normalize();
+      const mesh = new THREE.Mesh(
+        new THREE.ConeGeometry(7, 16, 4),
+        new THREE.MeshStandardMaterial({ color: GREEN, roughness: 0.5, emissive: '#2f4d20', emissiveIntensity: 0.6 }),
+      );
+      mesh.position.copy(stop);
+      mesh.quaternion.setFromUnitVectors(UP, entry);
+      mesh.visible = false;
+      scene.add(mesh);
+      coneGeos.set(key, { mesh, pos: stop, quat: mesh.quaternion.clone() });
+    }
+  }
+
   const sceneBounding = new THREE.Box3();
   const frame = (
     panelIds: Set<string>,
     jointIds: Set<string>,
     highlightPanels: Set<string>,
-    currentJoint: string | null,
+    highlightJoints: Set<string>,
+    activeSlots: Set<string>,
   ): string => {
     sceneBounding.makeEmpty();
     for (const [id, m] of Object.entries(panelMeshes)) {
@@ -117,8 +149,11 @@ export async function renderAssemblyFrames(
     }
     for (const [id, m] of Object.entries(jointMeshes)) {
       const on = jointIds.has(id);
-      setVisibleColor(m, on, currentJoint === id ? JOINT_STEP : JOINT_BASE);
+      setVisibleColor(m, on, highlightJoints.has(id) ? JOINT_STEP : JOINT_BASE);
       if (on) sceneBounding.expandByObject(m);
+    }
+    for (const [key, cone] of coneGeos) {
+      cone.mesh.visible = activeSlots.has(key);
     }
     const box: { min: THREE.Vector3; max: THREE.Vector3 } = sceneBounding.isEmpty()
       ? { min: new THREE.Vector3(-300, -16, -300), max: new THREE.Vector3(300, 400, 300) }
@@ -135,12 +170,14 @@ export async function renderAssemblyFrames(
     const allPanels = new Set(Object.keys(panels));
     const allJoints = new Set(Object.keys(joints));
     // титул: полное изделие
-    frames.push(frame(allPanels, allJoints, new Set(), null));
-    // шаги: накопительная подсборка
+    frames.push(frame(allPanels, allJoints, new Set(), new Set(), new Set()));
+    // шаги: накопительная подсборка + подсветки/маркеры шага
     for (let i = 0; i < steps.length; i++) {
       const { panelIds, jointIds } = cumulative(steps, i);
-      const hl = new Set(steps[i].newPanels ?? []);
-      frames.push(frame(panelIds, jointIds, hl, steps[i].jointId));
+      const hlP = new Set(steps[i].newPanels ?? []);
+      const hlJ = new Set(steps[i].newJoints ?? []);
+      const slots = new Set((steps[i].greenSlots ?? []).map((g) => `${g.jointId}:${g.slotId}`));
+      frames.push(frame(panelIds, jointIds, hlP, hlJ, slots));
     }
     return frames;
   } finally {

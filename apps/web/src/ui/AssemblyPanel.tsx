@@ -1,12 +1,13 @@
 import { useEffect, useMemo } from 'react';
 import { useScene } from '../store/sceneStore';
 import { useUi } from '../store/uiStore';
-import { assemblyStepFocus, buildAssembly } from '../engine/assembly';
+import { buildAssembly } from '../engine/assembly';
 import { setAssemblyHighlight } from '../three/assemblyHighlight';
 
 /**
- * Панель режима «Сборка»: шаги из buildAssembly (низ-вверх), навигация ‹ ›,
- * подсветка объектов текущего шага в 3D через module-state (см. assemblyHighlight).
+ * Панель режима «Сборка»: шаги из buildAssembly (ярусы полок, группы стенок,
+ * стыковки), навигация ‹ ›, подсветка объектов текущего шага в 3D через
+ * module-state (см. assemblyHighlight).
  */
 export function AssemblyPanel() {
   const panels = useScene((s) => s.panels);
@@ -18,7 +19,7 @@ export function AssemblyPanel() {
   const setIndex = useUi((s) => s.setAssemblyIndex);
 
   const steps = useMemo(
-    () => buildAssembly(Object.values(panels), joints).steps,
+    () => buildAssembly(panels, joints).steps,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [version, panels, joints],
   );
@@ -29,8 +30,9 @@ export function AssemblyPanel() {
       setAssemblyHighlight(null);
       return;
     }
-    const focus = assemblyStepFocus({ steps }, index);
-    setAssemblyHighlight(focus ? { ...focus, active: true } : null);
+    const i = Math.min(index, steps.length - 1);
+    const step = steps[i];
+    setAssemblyHighlight({ jointIds: step.newJoints, panelIds: step.newPanels, active: true });
     return () => setAssemblyHighlight(null);
   }, [mode, index, steps]);
 

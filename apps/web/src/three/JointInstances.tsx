@@ -89,7 +89,7 @@ export function JointInstances() {
           const hov = hovered === ids[i];
           const af = getAssemblyHighlight();
           if (af?.active) {
-            color.copy(af.jointId === ids[i] ? JOINT_STEP : JOINT_DIM);
+            color.copy(af.jointIds.includes(ids[i]) ? JOINT_STEP : JOINT_DIM);
           } else {
             color.copy(sel ? JOINT_SEL : hov ? JOINT_HOVER : JOINT_COLOR);
           }

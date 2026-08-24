@@ -18,7 +18,7 @@ export function LibraryModal() {
       const data = (await res.json()) as LibraryItem[];
       ui.setLibrary(data);
     } catch {
-      ui.setLibrary([], 'Бэкенд недоступен. Запустите FastAPI на порту 8000 — библиотека хранится на сервере.');
+      ui.setLibrary([], 'Бэкенд недоступен. Запустите FastAPI на порту 8200 — библиотека хранится на сервере.');
     }
   };
 
@@ -109,7 +109,7 @@ export function LibraryModal() {
       await refresh();
       setMessage(out.imported > 0 ? `Импортировано изделий: ${out.imported}` : 'В файле нет изделий');
     } catch {
-      ui.setLibrary([], 'Импорт недоступен: бэкенд не отвечает (порт 8000)');
+      ui.setLibrary([], 'Импорт недоступен: бэкенд не отвечает (порт 8200)');
     }
   };
 
