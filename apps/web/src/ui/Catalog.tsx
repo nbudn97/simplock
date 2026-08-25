@@ -15,17 +15,6 @@ export function Catalog() {
   const [length, setLength] = useState(500);
   const [width, setWidth] = useState(400);
 
-  const placeBtn = (type: 'L' | 'T' | 'X') => ({
-    background: placeMode === type ? '#ef7f1a' : '#5e5971',
-    color: '#fff',
-    border: 'none',
-    borderRadius: 6,
-    padding: '8px 10px',
-    cursor: 'pointer',
-    flex: 1,
-    fontSize: 13,
-  });
-
   return (
     <div className="panel">
       <h3>Каталог</h3>
@@ -42,46 +31,52 @@ export function Catalog() {
       </button>
 
       <div className="divider" />
-      <div style={{ fontSize: 12, color: '#6d6880', marginBottom: 6 }}>Режим перемещения:</div>
-      <div style={{ display: 'flex', gap: 6 }}>
+      <div className="hint" style={{ marginBottom: 6 }}>Режим перемещения:</div>
+      <div className="btn-row">
         <button
-          style={{
-            ...placeBtn('L'),
-            background: !productMode ? '#ef7f1a' : '#5e5971',
-          }}
+          className={!productMode ? 'btn on' : 'btn'}
           onClick={() => setProductMode(false)}
           title="Перетаскивание двигает отдельные панели и крепежи"
         >
           Элементы
         </button>
         <button
-          style={{ ...placeBtn('T'), background: productMode ? '#ef7f1a' : '#5e5971' }}
+          className={productMode ? 'btn on' : 'btn'}
           onClick={() => setProductMode(true)}
           title="Перетаскивание двигает всё изделие целиком"
         >
           Изделие
         </button>
       </div>
-      <div style={{ fontSize: 11, color: '#8b86a0', marginTop: 4 }}>
+      <div className="hint" style={{ marginTop: 4 }}>
         {productMode ? 'Перетаскивание и поворот (R) применяются ко всему изделию.' : 'Перетаскивание двигает выбранный элемент.'}
       </div>
 
       <div className="divider" />
-      <div style={{ fontSize: 12, color: '#6d6880', marginBottom: 6 }}>
+      <div className="hint" style={{ marginBottom: 6 }}>
         Крепежи на ребро панели:
       </div>
-      <div style={{ display: 'flex', gap: 6 }}>
-        <button style={placeBtn('L')} onClick={() => setPlaceMode(placeMode === 'L' ? null : 'L')}>
+      <div className="btn-row">
+        <button
+          className={placeMode === 'L' ? 'btn on' : 'btn'}
+          onClick={() => setPlaceMode(placeMode === 'L' ? null : 'L')}
+        >
           L
         </button>
-        <button style={placeBtn('T')} onClick={() => setPlaceMode(placeMode === 'T' ? null : 'T')}>
+        <button
+          className={placeMode === 'T' ? 'btn on' : 'btn'}
+          onClick={() => setPlaceMode(placeMode === 'T' ? null : 'T')}
+        >
           T
         </button>
-        <button style={placeBtn('X')} onClick={() => setPlaceMode(placeMode === 'X' ? null : 'X')}>
+        <button
+          className={placeMode === 'X' ? 'btn on' : 'btn'}
+          onClick={() => setPlaceMode(placeMode === 'X' ? null : 'X')}
+        >
           X
         </button>
       </div>
-      <div style={{ fontSize: 11, color: '#8b86a0', marginTop: 4 }}>
+      <div className="hint" style={{ marginTop: 4 }}>
         L/T — авто при снаппинге; X — вручную на ребро
       </div>
 
@@ -89,11 +84,11 @@ export function Catalog() {
       <DebugTweaks />
 
       <div className="divider" />
-      <button className="btn" onClick={loadDemo}>
+      <button className="btn full" onClick={loadDemo}>
         Демо: полка + стенки (сборка стеллажа)
       </button>
       <button
-        className="btn danger"
+        className="btn danger full"
         onClick={() => {
           clearAll();
           setMessage('Сцена очищена');

@@ -151,17 +151,16 @@ export function Toolbar() {
           <span className="brand-sub">конструктор модульной мебели</span>
         </span>
       </span>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+      <div className="toolbar-actions">
         <button className="btn" disabled={!canUndo} onClick={undo} title="Ctrl+Z">
           Отменить
         </button>
-        <div style={{ position: 'relative' }}>
+        <div className="history-wrap">
           <button
-            className="btn"
+            className="btn caret"
             disabled={!canUndo}
             onClick={() => setHistoryOpen(!historyOpen)}
             title="История изменений"
-            style={{ padding: '0 6px', fontSize: 10 }}
           >
             ▾
           </button>
@@ -189,6 +188,9 @@ export function Toolbar() {
         <button className="btn" disabled={!canRedo} onClick={redo} title="Ctrl+Shift+Z / Ctrl+Y">
           Повторить
         </button>
+
+        <span className="toolbar-sep" />
+
         <button
           className={dimsVisible ? 'btn on' : 'btn'}
           onClick={() => setDimsVisible(!dimsVisible)}
@@ -203,9 +205,12 @@ export function Toolbar() {
         >
           Пазы
         </button>
-        <button className="btn" onClick={exportScreenshot} title="Скриншот сцены → simplock-view.png">
+        <button className="btn icon" onClick={exportScreenshot} title="Скриншот сцены → simplock-view.png">
           📷
         </button>
+
+        <span className="toolbar-sep" />
+
         <button className="btn primary" onClick={generateCutlist}>
           Сгенерировать раскладку
         </button>
@@ -220,6 +225,9 @@ export function Toolbar() {
         >
           Сборка
         </button>
+
+        <span className="toolbar-sep" />
+
         <button className="btn" onClick={() => setLibraryOpen(true)}>
           Библиотека изделий
         </button>
@@ -233,7 +241,7 @@ export function Toolbar() {
           ref={fileRef}
           type="file"
           accept="application/json"
-          style={{ display: 'none' }}
+          className="hidden-input"
           onChange={(e) => {
             const f = e.target.files?.[0];
             if (!f) return;
@@ -247,8 +255,11 @@ export function Toolbar() {
             e.target.value = '';
           }}
         />
+
+        <span className="toolbar-sep" />
+
         <button
-          className="btn"
+          className="btn icon"
           onClick={() => useUi.getState().setShortcutsOpen(true)}
           title="Горячие клавиши (? или F1)"
         >

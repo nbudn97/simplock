@@ -139,11 +139,7 @@ export function Viewport() {
       </Canvas>
       <DimensionsOverlay />
       <AssemblyPanel />
-      {jointTip && (
-        <div className="joint-tip" style={{ pointerEvents: 'none' }}>
-          {jointTip}
-        </div>
-      )}
+      {jointTip && <div className="joint-tip">{jointTip}</div>}
       <div className="view-tools">
         <div className="tool-row">
           <span className="tool-label">Взрыв:</span>
@@ -156,7 +152,7 @@ export function Viewport() {
             style={{ width: 140 }}
           />
           {explode > 0 && (
-            <button className="cam-btn" onClick={() => setExplode(0)}>✕</button>
+            <button className="btn small icon" onClick={() => setExplode(0)} title="Сбросить взрыв">✕</button>
           )}
         </div>
       </div>
@@ -200,21 +196,7 @@ export function Viewport() {
           Всё
         </button>
       </div>
-      <div
-        style={{
-          position: 'absolute',
-          top: 10,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          background: placeMode ? 'rgba(239,127,26,0.95)' : 'rgba(67,66,66,0.85)',
-          color: '#fff',
-          padding: '6px 14px',
-          borderRadius: 8,
-          fontSize: 13,
-          pointerEvents: 'none',
-          whiteSpace: 'nowrap',
-        }}
-      >
+      <div className={placeMode ? 'viewport-banner active' : 'viewport-banner'}>
         {placeMode
           ? `Кликните по ребру панели, чтобы поставить ${placeMode}-крепеж (Esc — отмена)`
           : productMode

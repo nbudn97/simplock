@@ -158,7 +158,10 @@ function applyPendingMove() {
       joints: store.joints,
       jointsByEdge: store.jointsByEdge,
     });
-    store.movePanel(id, newPos);
+    // магнит: кандидат всегда считаем от сырой позиции курсора (newPos), чтобы
+    // не было петли обратной связи — иначе уход курсора за порог не отлипал бы
+    // панель, т.к. кандидат считался бы уже от «прилипшей» позиции
+    store.movePanel(id, candidate && !candidate.error ? candidate.guestPosition : newPos);
     store.updateDragCandidate(id, candidate);
   } else {
     store.moveJoint(id, newPos);

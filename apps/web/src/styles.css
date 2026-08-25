@@ -2,13 +2,45 @@
   box-sizing: border-box;
 }
 
+:root {
+  /* --- фирменные цвета SIMPLOCK --- */
+  --brand: #ef7f1a;
+  --brand-2: #fecc00;
+  --brand-dark: #e0690c;
+
+  --ink: #434242;
+  --ink-soft: #5e5971;
+  --muted: #6d6880;
+  --muted-2: #9089b0;
+
+  --border: #e2dfec;
+  --border-strong: #c9c3da;
+  --bg-app: #f4f3f8;
+  --surface: #fff;
+
+  --danger: #b54a3b;
+  --danger-dark: #93362b;
+
+  /* --- единая сетка контролов --- */
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+
+  --control-h: 32px;
+  --control-h-sm: 26px;
+  --gap: 8px;
+
+  --shadow-sm: 0 4px 16px rgba(67, 66, 66, 0.15);
+  --shadow-md: 0 8px 28px rgba(67, 66, 66, 0.14);
+}
+
 html,
 body,
 #root {
   margin: 0;
   height: 100%;
   font-family: 'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif;
-  color: #434242;
+  color: var(--ink);
 }
 
 .app {
@@ -22,12 +54,12 @@ body,
   align-items: center;
   justify-content: space-between;
   padding: 8px 14px;
-  background: linear-gradient(90deg, #5e5971 0%, #434242 100%);
+  background: linear-gradient(90deg, var(--ink-soft) 0%, var(--ink) 100%);
   color: #fff;
   flex-wrap: wrap;
   gap: 8px;
   border-bottom: 4px solid;
-  border-image: linear-gradient(90deg, #fecc00, #ef7f1a) 1;
+  border-image: linear-gradient(90deg, var(--brand-2), var(--brand)) 1;
 }
 
 .brand {
@@ -57,6 +89,27 @@ body,
   white-space: nowrap;
 }
 
+/* --- ряд кнопок тулбара + разделители между смысловыми группами --- */
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  flex-wrap: wrap;
+}
+
+.toolbar-sep {
+  width: 1px;
+  align-self: stretch;
+  min-height: var(--control-h);
+  background: rgba(255, 255, 255, 0.18);
+  flex: none;
+}
+
+.history-wrap {
+  position: relative;
+  display: flex;
+}
+
 .main {
   display: flex;
   flex: 1;
@@ -69,8 +122,8 @@ body,
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f4f3f8;
-  color: #5e5971;
+  background: var(--bg-app);
+  color: var(--ink-soft);
   font-size: 14px;
 }
 
@@ -87,28 +140,30 @@ body,
   background: rgba(67, 66, 66, 0.85);
   color: #fff;
   border: none;
-  border-radius: 8px;
-  padding: 6px 12px;
+  border-radius: var(--radius);
+  height: var(--control-h-sm);
+  padding: 0 12px;
   font-size: 12px;
   cursor: pointer;
+  transition: background 0.15s ease;
 }
 
 .cam-buttons button:hover {
-  background: #ef7f1a;
+  background: var(--brand);
 }
 
 .left {
   width: 240px;
-  background: #f4f3f8;
-  border-right: 1px solid #e2dfec;
+  background: var(--bg-app);
+  border-right: 1px solid var(--border);
   overflow-y: auto;
   padding: 10px;
 }
 
 .right {
   width: 290px;
-  background: #f4f3f8;
-  border-left: 1px solid #e2dfec;
+  background: var(--bg-app);
+  border-left: 1px solid var(--border);
   overflow-y: auto;
   padding: 10px;
   display: flex;
@@ -117,9 +172,9 @@ body,
 }
 
 .panel {
-  background: #fff;
-  border: 1px solid #e2dfec;
-  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   padding: 12px;
 }
 
@@ -139,8 +194,9 @@ body,
   padding: 10px 12px;
   font-weight: 600;
   font-size: 13px;
-  color: #434242;
+  color: var(--ink);
   cursor: pointer;
+  transition: background 0.15s ease;
 }
 
 .warnings-badges {
@@ -161,7 +217,7 @@ body,
 }
 
 .badge-error {
-  background: #b54a3b;
+  background: var(--danger);
 }
 
 .badge-warn {
@@ -173,7 +229,7 @@ body,
 }
 
 .warnings-chevron {
-  color: #9089b0;
+  color: var(--muted-2);
 }
 
 .warnings-list {
@@ -192,15 +248,16 @@ body,
   text-align: left;
   background: none;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 6px;
   font-size: 12px;
-  color: #434242;
+  color: var(--ink);
   cursor: pointer;
+  transition: background 0.15s ease;
 }
 
 .issue:hover {
-  background: #f4f3f8;
+  background: var(--bg-app);
 }
 
 .issue-icon {
@@ -238,8 +295,9 @@ body,
   padding: 7px 8px 4px;
   font-weight: 600;
   font-size: 13px;
-  color: #434242;
+  color: var(--ink);
   cursor: pointer;
+  transition: background 0.15s ease;
 }
 
 .tree-count {
@@ -247,7 +305,7 @@ body,
   border-radius: 9px;
   font-size: 11px;
   padding: 1px 8px;
-  color: #5e5971;
+  color: var(--ink-soft);
 }
 
 .tree-row {
@@ -257,16 +315,17 @@ body,
   gap: 6px;
   background: none;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 5px 8px;
   font-size: 12px;
-  color: #434242;
+  color: var(--ink);
   cursor: pointer;
   text-align: left;
+  transition: background 0.15s ease;
 }
 
 .tree-row:hover {
-  background: #f4f3f8;
+  background: var(--bg-app);
 }
 
 .tree-row.active {
@@ -279,8 +338,8 @@ body,
   width: 20px;
   height: 16px;
   border-radius: 4px;
-  background: #e2dfec;
-  color: #5e5971;
+  background: var(--border);
+  color: var(--ink-soft);
   font-size: 10px;
   line-height: 16px;
   text-align: center;
@@ -289,7 +348,7 @@ body,
 
 .tree-sub {
   margin-left: auto;
-  color: #9089b0;
+  color: var(--muted-2);
   font-size: 11px;
   white-space: nowrap;
 }
@@ -299,7 +358,7 @@ body,
   font-size: 14px;
   text-transform: uppercase;
   letter-spacing: 0.4px;
-  color: #5e5971;
+  color: var(--ink-soft);
 }
 
 .field {
@@ -309,96 +368,160 @@ body,
 .field label {
   display: block;
   font-size: 12px;
-  color: #6d6880;
+  color: var(--muted);
   margin-bottom: 3px;
 }
 
 .field input {
   width: 100%;
-  padding: 6px 8px;
-  border: 1px solid #c9c3da;
-  border-radius: 6px;
+  height: var(--control-h);
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
   font-size: 14px;
-  color: #434242;
+  color: var(--ink);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .field input:focus {
   outline: none;
-  border-color: #9089b0;
+  border-color: var(--muted-2);
   box-shadow: 0 0 0 2px rgba(144, 137, 176, 0.25);
 }
 
+/* --- единая система кнопок --- */
 .btn {
-  display: inline-block;
-  background: #5e5971;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--control-h);
+  background: var(--ink-soft);
   color: #fff;
   border: none;
-  border-radius: 6px;
-  padding: 8px 12px;
+  border-radius: var(--radius);
+  padding: 0 12px;
+  font-family: inherit;
   font-size: 13px;
+  line-height: 1;
   cursor: pointer;
-  width: 100%;
+  white-space: nowrap;
+  transition: background 0.15s ease, opacity 0.15s ease, transform 0.05s ease;
 }
 
 .btn:hover {
-  background: #434242;
+  background: var(--ink);
+}
+
+.btn:active {
+  transform: translateY(1px);
 }
 
 .btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+  transform: none;
 }
 
 .btn:disabled:hover {
-  background: #5e5971;
+  background: var(--ink-soft);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+/* растягивается на всю ширину контейнера (кнопки-действия в боковых панелях) */
+.btn.full {
+  width: 100%;
 }
 
 .btn.primary {
-  background: linear-gradient(90deg, #fecc00, #ef7f1a);
-  color: #434242;
+  background: linear-gradient(90deg, var(--brand-2), var(--brand));
+  color: var(--ink);
   font-weight: 700;
-  width: auto;
 }
 
 .btn.primary:hover {
-  background: linear-gradient(90deg, #ef7f1a, #e0690c);
+  background: linear-gradient(90deg, var(--brand), var(--brand-dark));
 }
 
 .btn.danger {
-  background: #b54a3b;
+  background: var(--danger);
   margin-top: 8px;
 }
 
 .btn.danger:hover {
-  background: #93362b;
-}
-
-.btn.small {
-  padding: 5px 9px;
-  font-size: 12px;
-  width: auto;
+  background: var(--danger-dark);
 }
 
 .btn.on {
-  background: linear-gradient(90deg, #ef7f1a, #fecc00);
-  color: #434242;
+  background: linear-gradient(90deg, var(--brand), var(--brand-2));
+  color: var(--ink);
   font-weight: 700;
+}
+
+.btn.small {
+  height: var(--control-h-sm);
+  padding: 0 9px;
+  font-size: 12px;
+  margin-top: 0;
+}
+
+.btn.small.danger {
+  background: var(--danger);
+}
+
+.btn.small.danger:hover {
+  background: var(--danger-dark);
+}
+
+/* маленькая квадратная иконная кнопка: 📷 ✕ ‹ › ▾ */
+.btn.icon {
+  width: var(--control-h);
+  padding: 0;
+  flex: none;
+}
+
+.btn.small.icon {
+  width: var(--control-h-sm);
+}
+
+/* компактная кнопка-стрелка (раскрыть историю) */
+.btn.caret {
+  width: 22px;
+  padding: 0;
+  font-size: 10px;
+  flex: none;
+}
+
+/* ряд кнопок-переключателей одинаковой ширины (режим перемещения, L/T/X) */
+.btn-row {
+  display: flex;
+  gap: 6px;
+}
+
+.btn-row .btn {
+  /* базис 0 — кнопки ряда строго равной ширины независимо от длины текста */
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .divider {
   height: 1px;
-  background: #e2dfec;
+  background: var(--border);
   margin: 12px 0;
 }
 
 .hint {
   font-size: 12px;
-  color: #6d6880;
+  color: var(--muted);
   line-height: 1.45;
 }
 
 .error {
-  color: #b54a3b;
+  color: var(--danger);
   font-size: 13px;
 }
 
@@ -424,7 +547,7 @@ table.cost td:last-child {
 table.cost tr.total {
   font-weight: 700;
   font-size: 14px;
-  border-top: 2px solid #e2dfec;
+  border-top: 2px solid var(--border);
 }
 
 .toast {
@@ -432,14 +555,14 @@ table.cost tr.total {
   bottom: 18px;
   left: 50%;
   transform: translateX(-50%);
-  background: #434242;
+  background: var(--ink);
   color: #fff;
   padding: 10px 18px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   font-size: 13px;
   z-index: 50;
   max-width: 70vw;
-  border-left: 4px solid #ef7f1a;
+  border-left: 4px solid var(--brand);
 }
 
 .dims-overlay {
@@ -466,14 +589,14 @@ table.cost tr.total {
 }
 
 .modal {
-  background: #fff;
-  border-radius: 12px;
+  background: var(--surface);
+  border-radius: var(--radius-lg);
   padding: 18px;
   max-width: 90vw;
   max-height: 88vh;
   overflow: auto;
   border-top: 4px solid;
-  border-image: linear-gradient(90deg, #fecc00, #ef7f1a) 1;
+  border-image: linear-gradient(90deg, var(--brand-2), var(--brand)) 1;
 }
 
 .confirm-modal {
@@ -500,10 +623,10 @@ table.cost tr.total {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  border: 1px solid #e2dfec;
-  border-radius: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   padding: 8px 10px;
-  background: #f4f3f8;
+  background: var(--bg-app);
 }
 
 .library-item-info {
@@ -518,15 +641,7 @@ table.cost tr.total {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #434242;
-}
-
-.btn.small.danger {
-  background: #b54a3b;
-}
-
-.btn.small.danger:hover {
-  background: #93362b;
+  color: var(--ink);
 }
 
 .modal-head {
@@ -539,13 +654,24 @@ table.cost tr.total {
 .modal-head h3 {
   margin: 0;
   font-size: 15px;
-  color: #5e5971;
+  color: var(--ink-soft);
+}
+
+/* ряд кнопок в подвале модалки (подтверждение и т.п.) — без "стекового" отступа сверху */
+.modal-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.modal-actions .btn {
+  margin-top: 0;
 }
 
 .svg-wrap {
-  border: 1px solid #e2dfec;
-  border-radius: 8px;
-  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
   overflow: auto;
   max-height: 68vh;
 }
@@ -571,9 +697,9 @@ ol.steps li {
   left: 12px;
   max-width: min(520px, calc(100% - 24px));
   background: rgba(255, 255, 255, 0.96);
-  border: 1px solid #e2dfec;
-  border-radius: 12px;
-  box-shadow: 0 8px 28px rgba(67, 66, 66, 0.14);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
   padding: 10px 14px;
 }
 
@@ -584,7 +710,7 @@ ol.steps li {
 }
 
 .assembly-head strong {
-  color: #434242;
+  color: var(--ink);
   font-size: 13px;
 }
 
@@ -596,35 +722,21 @@ ol.steps li {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  background: rgba(255,255,255,0.9);
-  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: var(--radius);
   padding: 6px 10px;
 }
 
 .tool-row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 
 .tool-label {
   font-size: 11px;
-  color: #5e5971;
+  color: var(--ink-soft);
   min-width: 44px;
-}
-
-.cam-btn {
-  background: #5e5971;
-  color: #fff;
-  border: none;
-  border-radius: 4px;
-  padding: 2px 6px;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.cam-btn.on {
-  background: #ef7f1a;
 }
 
 /* --- §37: карточка состава крепежа под курсором --- */
@@ -634,10 +746,31 @@ ol.steps li {
   left: 12px;
   background: rgba(67, 66, 66, 0.92);
   color: #fff;
-  border-radius: 8px;
+  border-radius: var(--radius);
   padding: 7px 12px;
   font-size: 12.5px;
   max-width: 60%;
+  pointer-events: none;
+}
+
+/* --- подсказка режима поверх вьюпорта (место установки крепежа / режим изделия) --- */
+.viewport-banner {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(67, 66, 66, 0.85);
+  color: #fff;
+  padding: 6px 14px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  pointer-events: none;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.viewport-banner.active {
+  background: rgba(239, 127, 26, 0.95);
 }
 
 /* --- история изменений (dropdown) --- */
@@ -645,10 +778,10 @@ ol.steps li {
   position: absolute;
   top: 100%;
   left: 0;
-  background: #fff;
-  border: 1px solid #e2dfec;
-  border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(67, 66, 66, 0.15);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
   z-index: 100;
   min-width: 160px;
   max-height: 300px;
@@ -661,15 +794,16 @@ ol.steps li {
   text-align: left;
   padding: 6px 12px;
   font-size: 12.5px;
-  color: #434242;
+  color: var(--ink);
   background: none;
   border: none;
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .history-item:hover {
-  background: #f4f3f8;
-  color: #ef7f1a;
+  background: var(--bg-app);
+  color: var(--brand);
 }
 
 /* --- изменяемая ширина панелей --- */
@@ -677,13 +811,18 @@ ol.steps li {
   width: 6px;
   flex-shrink: 0;
   cursor: col-resize;
-  background: #e2dfec;
+  background: var(--border);
   transition: background 0.15s;
 }
 
 .col-divider:hover,
 .col-divider.active {
-  background: #ef7f1a;
+  background: var(--brand);
+}
+
+/* --- скрытый нативный input (файловые загрузчики) --- */
+.hidden-input {
+  display: none;
 }
 
 /* --- §35: спиннеры бэкенд-операций --- */
@@ -691,7 +830,7 @@ ol.steps li {
   display: flex;
   align-items: center;
   gap: 10px;
-  color: #5e5971;
+  color: var(--ink-soft);
   font-size: 13.5px;
 }
 
@@ -700,8 +839,8 @@ ol.steps li {
   height: 16px;
   flex-shrink: 0;
   border-radius: 50%;
-  border: 2.5px solid #e2dfec;
-  border-top-color: #ef7f1a;
+  border: 2.5px solid var(--border);
+  border-top-color: var(--brand);
   animation: spin 0.8s linear infinite;
 }
 
@@ -723,10 +862,10 @@ ol.steps li {
 
 .empty-card {
   pointer-events: auto;
-  background: #fff;
-  border: 1px solid #e2dfec;
-  border-radius: 14px;
-  box-shadow: 0 8px 28px rgba(67, 66, 66, 0.12);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
   padding: 22px 26px;
   max-width: 430px;
   text-align: center;
@@ -734,7 +873,7 @@ ol.steps li {
 
 .empty-card h3 {
   margin: 0 0 6px;
-  color: #434242;
+  color: var(--ink);
 }
 
 .empty-actions {
@@ -749,7 +888,7 @@ ol.steps li {
 .shortcuts-table {
   border-collapse: collapse;
   font-size: 13px;
-  color: #434242;
+  color: var(--ink);
 }
 
 .shortcuts-table td {
@@ -761,5 +900,5 @@ ol.steps li {
 .shortcuts-table .key-cell {
   white-space: nowrap;
   font-weight: 600;
-  color: #5e5971;
+  color: var(--ink-soft);
 }

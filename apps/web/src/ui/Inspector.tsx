@@ -76,11 +76,11 @@ export function Inspector() {
           </div>
           <div className="hint">{productMode ? 'Вращается всё изделие целиком.' : 'Поворот снимает крепежи этой панели — примагнитьте заново.'}</div>
         </div>
-        <button className="btn" onClick={() => duplicatePanel(p.id)} title="Ctrl+D">
+        <button className="btn full" onClick={() => duplicatePanel(p.id)} title="Ctrl+D">
           Дублировать панель
         </button>
         <button
-          className="btn danger"
+          className="btn danger full"
           onClick={() =>
             askConfirm(
               'Удаление',
@@ -127,7 +127,7 @@ export function Inspector() {
           })}
         </tbody>
       </table>
-      <button className="btn" onClick={() => flipJoint(j.id)} title="F">
+      <button className="btn full" onClick={() => flipJoint(j.id)} title="F">
         Развернуть крепёж (зеркально)
       </button>
       <div className="hint" style={{ marginTop: 6 }}>
@@ -135,7 +135,7 @@ export function Inspector() {
         Работает, пока пазы свободны — сначала отсоедините панели.
       </div>
       <button
-        className="btn danger"
+        className="btn danger full"
         onClick={() =>
           askConfirm('Удаление', `Удалить крепеж ${j.id} (${j.type})? Действие можно отменить (Ctrl+Z).`, () => removeJoint(j.id))
         }

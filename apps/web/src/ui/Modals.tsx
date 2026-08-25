@@ -14,13 +14,12 @@ export function ConfirmModal() {
           </button>
         </div>
         <p className="hint" style={{ fontSize: 13.5, margin: '4px 0 14px' }}>{text}</p>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+        <div className="modal-actions">
           <button className="btn" onClick={() => ui.closeConfirm()}>
             Отмена
           </button>
           <button
             className="btn danger"
-            style={{ marginTop: 0 }}
             onClick={() => {
               ui.closeConfirm();
               onConfirm();

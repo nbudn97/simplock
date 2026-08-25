@@ -3,7 +3,11 @@ import { v3 } from './math';
 
 export const PANEL_THICKNESS = 16;
 
-export const SNAP_THRESHOLD = 12;
+// было 12 — курсор должен был попасть точно в 12мм от пути вставки, чтобы
+// панель прилипла при перетаскивании; поднято для настоящего магнита при драге
+// (см. dragController.applyPendingMove). Единственное место использования —
+// engine/snapping.ts, весь набор тестов зелёный на 25 без подгонки дистанций.
+export const SNAP_THRESHOLD = 25;
 export const CUBE_GAP = 0;
 
 /** лимиты InstancedMesh (см. three/PanelInstances.tsx, three/JointInstances.tsx) */

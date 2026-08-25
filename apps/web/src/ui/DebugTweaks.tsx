@@ -13,7 +13,7 @@ export function DebugTweaks() {
 
   if (!tweaksOpen) {
     return (
-      <button className="btn" onClick={() => setTweaksOpen(true)}>
+      <button className="btn full" onClick={() => setTweaksOpen(true)}>
         Настройка крепежей
       </button>
     );

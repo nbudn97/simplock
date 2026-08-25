@@ -210,7 +210,7 @@ export function LibraryModal() {
             ref={importRef}
             type="file"
             accept="application/json"
-            style={{ display: 'none' }}
+            className="hidden-input"
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f) importFile(f);
