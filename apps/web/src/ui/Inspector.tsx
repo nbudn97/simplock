@@ -56,14 +56,14 @@ export function Inspector() {
             onChange={(e) => resizePanel(p.id, p.actual.length, +e.target.value)}
           />
         </div>
-        <div className="hint" style={{ background: '#f0edf6', borderRadius: 6, padding: 8 }}>
+        <div className="hint hint-box">
           Видимая часть: {Math.round(vis.length)} × {Math.round(vis.width)} мм
           <br />
           Скрыто в пазах: {h.end0 + h.end1} мм по длине, {h.side0 + h.side1} мм по ширине
         </div>
         <div className="field">
           <label>Поворот{productMode ? ' изделия' : ''}</label>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div className="btn-row">
             <button className="btn small" onClick={() => (productMode ? rotateProduct('X') : rotatePanel(p.id, 'X'))}>
               X 90°
             </button>

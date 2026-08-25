@@ -48,6 +48,17 @@ export const DEFAULT_TWEAK: Record<JointType, JointTweak> = {
 const TWEAK_KEY = 'joint-tweaks-v3';
 const DIMS_KEY = 'dims-visible';
 const SLOTS_KEY = 'slots-visible';
+const THEME_KEY = 'ui-theme';
+
+export type Theme = 'light' | 'dark';
+
+function loadTheme(): Theme {
+  try {
+    return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
 
 function loadFlag(key: string): boolean {
   try {
@@ -92,6 +103,8 @@ interface UiState {
   tweaksOpen: boolean;
   confirm: ConfirmState | null;
   dimsVisible: boolean;
+  theme: Theme;
+  setTheme: (t: Theme) => void;
   slotsVisible: boolean;
   explode: number;
   setExplode: (v: number) => void;
@@ -101,6 +114,8 @@ interface UiState {
   libraryLoading: boolean;
   libraryError: string | null;
   productMode: boolean;
+  rightTab: 'object' | 'scene' | 'cost';
+  setRightTab: (t: 'object' | 'scene' | 'cost') => void;
   setPlaceMode: (m: 'L' | 'T' | 'X' | null) => void;
   setCutlistOpen: (b: boolean) => void;
   setCutlistData: (d: CutlistResponse | null) => void;
@@ -140,6 +155,7 @@ export const useUi = create<UiState>((set, get) => ({
   tweaksOpen: false,
   confirm: null,
   dimsVisible: loadDimsVisible(),
+  theme: loadTheme(),
   slotsVisible: loadSlotsVisible(),
   explode: 0,
   shortcutsOpen: false,
@@ -150,6 +166,8 @@ export const useUi = create<UiState>((set, get) => ({
   libraryLoading: false,
   libraryError: null,
   productMode: false,
+  rightTab: 'object',
+  setRightTab: (t) => set({ rightTab: t }),
   setPlaceMode: (m) => set({ placeMode: m }),
   setCutlistOpen: (b) => set({ cutlistOpen: b }),
   setCutlistData: (d) => set({ cutlistData: d }),
@@ -198,6 +216,16 @@ export const useUi = create<UiState>((set, get) => ({
 
   closeConfirm: () => set({ confirm: null }),
 
+  setTheme: (t) => {
+    set({ theme: t });
+    document.documentElement.dataset.theme = t;
+    try {
+      localStorage.setItem(THEME_KEY, t);
+    } catch {
+      // ignore
+    }
+  },
+
   setDimsVisible: (b) => {
     set({ dimsVisible: b });
     try {
@@ -236,3 +264,6 @@ export const useUi = create<UiState>((set, get) => ({
 
   setProductMode: (b) => set({ productMode: b }),
 }));
+
+// тема применяется до первого рендера — без вспышки светлой темы
+document.documentElement.dataset.theme = loadTheme();

@@ -13,8 +13,14 @@ import { AssemblyPanel } from '../ui/AssemblyPanel';
 import { viewportState, requestCamera } from './viewportState';
 import { cameraPose } from './cameraCommands';
 import { isDragging } from './dragController';
+import { AxisGizmo, isGizmoDragging } from './AxisGizmo';
 import { useScene } from '../store/sceneStore';
 import { useUi } from '../store/uiStore';
+
+const VIEWPORT_COLORS = {
+  light: { bg: '#f4f3f8', cell: '#e2dfec', section: '#b9b3cf' },
+  dark: { bg: '#232130', cell: '#3a3648', section: '#524d66' },
+} as const;
 
 function LiveState() {
   const state = useThree();
@@ -38,7 +44,7 @@ function Controls() {
   useFrame(() => {
     const c = ref.current;
     if (!c) return;
-    c.enabled = !isDragging();
+    c.enabled = !isDragging() && !isGizmoDragging();
     // команды камеры из UI (пресеты вида / «Показать всё»)
     const cmd = viewportState.command;
     if (cmd && cmd.seq !== lastSeq.current) {
@@ -78,6 +84,8 @@ export function Viewport() {
   const productMode = useUi((s) => s.productMode);
   const explode = useUi((s) => s.explode);
   const setExplode = useUi((s) => s.setExplode);
+  const theme = useUi((s) => s.theme);
+  const vpColors = VIEWPORT_COLORS[theme];
   const empty = Object.keys(panels).length === 0 && Object.keys(joints).length === 0;
 
   // карточка состава наведённого крепежа: какие пазы заняты, какие свободны
@@ -103,7 +111,7 @@ export function Viewport() {
           }
         }}
       >
-        <color attach="background" args={['#f4f3f8']} />
+        <color attach="background" args={[vpColors.bg]} />
         <ambientLight intensity={0.75} />
         <directionalLight
           position={[2000, 2500, 1500]}
@@ -121,10 +129,10 @@ export function Viewport() {
           args={[10000, 10000]}
           cellSize={100}
           cellThickness={0.6}
-          cellColor="#e2dfec"
+          cellColor={vpColors.cell}
           sectionSize={500}
           sectionThickness={1.2}
-          sectionColor="#b9b3cf"
+          sectionColor={vpColors.section}
           fadeDistance={9000}
           fadeStrength={1}
           infiniteGrid
@@ -134,6 +142,7 @@ export function Viewport() {
         <SlotMarkers />
         <SnapPreview />
         <PlacePreview />
+        <AxisGizmo />
         <LiveState />
         <Controls />
       </Canvas>
@@ -183,16 +192,16 @@ export function Viewport() {
         </div>
       )}
       <div className="cam-buttons">
-        <button onClick={() => requestCamera({ kind: 'preset', view: 'iso' })} title="Изометрия">
+        <button className="btn small" onClick={() => requestCamera({ kind: 'preset', view: 'iso' })} title="Изометрия">
           Изо
         </button>
-        <button onClick={() => requestCamera({ kind: 'preset', view: 'top' })} title="Вид сверху">
+        <button className="btn small" onClick={() => requestCamera({ kind: 'preset', view: 'top' })} title="Вид сверху">
           Сверху
         </button>
-        <button onClick={() => requestCamera({ kind: 'preset', view: 'front' })} title="Вид спереди">
+        <button className="btn small" onClick={() => requestCamera({ kind: 'preset', view: 'front' })} title="Вид спереди">
           Спереди
         </button>
-        <button onClick={() => requestCamera({ kind: 'fit' })} title="Показать всё изделие">
+        <button className="btn small" onClick={() => requestCamera({ kind: 'fit' })} title="Показать всё изделие">
           Всё
         </button>
       </div>

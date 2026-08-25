@@ -57,7 +57,7 @@ export function DimensionsOverlay() {
             markerHeight="7"
             orient="auto-start-reverse"
           >
-            <path d="M0 0 L12 3.5 L0 7 z" fill="#1e293b" />
+            <path d="M0 0 L12 3.5 L0 7 z" fill="var(--dims-ink)" />
           </marker>
         </defs>
         {specs.map((d) => (
@@ -69,19 +69,19 @@ export function DimensionsOverlay() {
                 y1={e[1]}
                 x2={e[2]}
                 y2={e[3]}
-                stroke="#64748b"
+                stroke="var(--dims-muted)"
                 strokeWidth={0.75}
               />
             ))}
             {d.anchors.map((a, i) => (
-              <circle key={i} cx={a[0]} cy={a[1]} r={3} fill="#1e293b" />
+              <circle key={i} cx={a[0]} cy={a[1]} r={3} fill="var(--dims-ink)" />
             ))}
             <line
               x1={d.line[0]}
               y1={d.line[1]}
               x2={d.line[2]}
               y2={d.line[3]}
-              stroke="#1e293b"
+              stroke="var(--dims-ink)"
               strokeWidth={1}
               markerStart="url(#eskd-arrow)"
               markerEnd="url(#eskd-arrow)"
@@ -93,13 +93,13 @@ export function DimensionsOverlay() {
               textAnchor="middle"
               style={{
                 font: '600 13px Arial, sans-serif',
-                fill: '#434242',
+                fill: 'var(--dims-ink)',
                 paintOrder: 'stroke',
-                stroke: '#ffffff',
+                stroke: 'var(--dims-halo)',
                 strokeWidth: 3,
               }}
             >
-              <tspan style={{ fontSize: 11, fill: '#5e5971' }}>{d.key}</tspan>
+              <tspan style={{ fontSize: 11, fill: 'var(--dims-muted)' }}>{d.key}</tspan>
               <tspan dx={5}>{d.label}</tspan>
             </text>
           </g>

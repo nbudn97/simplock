@@ -66,6 +66,9 @@ export function Toolbar() {
   const setInstructionsLoading = useUi((s) => s.setInstructionsLoading);
   const assemblyMode = useUi((s) => s.assemblyMode);
   const setAssemblyMode = useUi((s) => s.setAssemblyMode);
+  const theme = useUi((s) => s.theme);
+  const setTheme = useUi((s) => s.setTheme);
+  const [fileMenuOpen, setFileMenuOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const generateCutlist = async () => {
@@ -152,8 +155,8 @@ export function Toolbar() {
         </span>
       </span>
       <div className="toolbar-actions">
-        <button className="btn" disabled={!canUndo} onClick={undo} title="Ctrl+Z">
-          Отменить
+        <button className="btn icon" disabled={!canUndo} onClick={undo} title="Отменить (Ctrl+Z)">
+          ↩
         </button>
         <div className="history-wrap">
           <button
@@ -185,8 +188,8 @@ export function Toolbar() {
             </div>
           )}
         </div>
-        <button className="btn" disabled={!canRedo} onClick={redo} title="Ctrl+Shift+Z / Ctrl+Y">
-          Повторить
+        <button className="btn icon" disabled={!canRedo} onClick={redo} title="Повторить (Ctrl+Shift+Z / Ctrl+Y)">
+          ↪
         </button>
 
         <span className="toolbar-sep" />
@@ -196,7 +199,7 @@ export function Toolbar() {
           onClick={() => setDimsVisible(!dimsVisible)}
           title="Показать/скрыть габаритные размеры (ЕСКД)"
         >
-          Размеры (ЕСКД)
+          Размеры
         </button>
         <button
           className={slotsVisible ? 'btn on' : 'btn'}
@@ -211,11 +214,11 @@ export function Toolbar() {
 
         <span className="toolbar-sep" />
 
-        <button className="btn primary" onClick={generateCutlist}>
-          Сгенерировать раскладку
+        <button className="btn primary" onClick={generateCutlist} title="Сгенерировать раскладку">
+          Раскладка
         </button>
-        <button className="btn primary" onClick={generateInstructions}>
-          Инструкция по сборке
+        <button className="btn primary" onClick={generateInstructions} title="Инструкция по сборке">
+          Инструкция PDF
         </button>
         <button
           className={assemblyMode ? 'btn on' : 'btn'}
@@ -228,15 +231,42 @@ export function Toolbar() {
 
         <span className="toolbar-sep" />
 
-        <button className="btn" onClick={() => setLibraryOpen(true)}>
-          Библиотека изделий
-        </button>
-        <button className="btn" onClick={saveToFile}>
-          Сохранить
-        </button>
-        <button className="btn" onClick={() => fileRef.current?.click()}>
-          Загрузить
-        </button>
+        <div className="history-wrap">
+          <button className="btn" onClick={() => setFileMenuOpen(!fileMenuOpen)}>
+            Файл ▾
+          </button>
+          {fileMenuOpen && (
+            <div className="history-dropdown" onMouseLeave={() => setFileMenuOpen(false)}>
+              <button
+                className="history-item"
+                onClick={() => {
+                  saveToFile();
+                  setFileMenuOpen(false);
+                }}
+              >
+                Сохранить
+              </button>
+              <button
+                className="history-item"
+                onClick={() => {
+                  fileRef.current?.click();
+                  setFileMenuOpen(false);
+                }}
+              >
+                Загрузить…
+              </button>
+              <button
+                className="history-item"
+                onClick={() => {
+                  setLibraryOpen(true);
+                  setFileMenuOpen(false);
+                }}
+              >
+                Библиотека изделий
+              </button>
+            </div>
+          )}
+        </div>
         <input
           ref={fileRef}
           type="file"
@@ -258,6 +288,13 @@ export function Toolbar() {
 
         <span className="toolbar-sep" />
 
+        <button
+          className="btn icon"
+          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          title="Тёмная/светлая тема"
+        >
+          {theme === 'dark' ? '☀' : '🌙'}
+        </button>
         <button
           className="btn icon"
           onClick={() => useUi.getState().setShortcutsOpen(true)}

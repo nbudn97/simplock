@@ -1,12 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Toolbar } from './ui/Toolbar';
 import { Catalog } from './ui/Catalog';
-import { Inspector } from './ui/Inspector';
-import { CostPanel } from './ui/CostPanel';
+import { RightPanel } from './ui/RightPanel';
 import { CutlistModal, InstructionsModal, ConfirmModal, ShortcutsModal } from './ui/Modals';
 import { LibraryModal } from './ui/LibraryModal';
-import { WarningsPanel } from './ui/WarningsPanel';
-import { SceneTree } from './ui/SceneTree';
 import { useScene } from './store/sceneStore';
 import { useUi } from './store/uiStore';
 
@@ -117,10 +114,7 @@ export default function App() {
           <Viewport />
         </Suspense>
         <aside className="right">
-          <WarningsPanel />
-          <Inspector />
-          <SceneTree />
-          <CostPanel />
+          <RightPanel />
         </aside>
       </div>
       {message && <div className="toast">{message}</div>}

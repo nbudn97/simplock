@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 import { useScene } from '../store/sceneStore';
 import { validateScene, type SceneIssue } from '../engine/validation';
 
-const LEVEL_STYLE: Record<SceneIssue['level'], { icon: string; color: string }> = {
-  error: { icon: '✕', color: '#b54a3b' },
-  warn: { icon: '!', color: '#b8860b' },
+const LEVEL_STYLE: Record<SceneIssue['level'], { icon: string }> = {
+  error: { icon: '✕' },
+  warn: { icon: '!' },
 };
 
 export function WarningsPanel() {
@@ -47,9 +47,7 @@ export function WarningsPanel() {
                   onClick={() => select(iss.target)}
                   title="Выделить объект в сцене"
                 >
-                  <span className="issue-icon" style={{ background: st.color }}>
-                    {st.icon}
-                  </span>
+                  <span className={`issue-icon issue-icon-${iss.level}`}>{st.icon}</span>
                   <span>{iss.message}</span>
                 </button>
               </li>

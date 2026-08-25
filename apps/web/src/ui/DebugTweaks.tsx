@@ -44,7 +44,7 @@ export function DebugTweaks() {
         );
         const slider = (field: 'ox' | 'oy' | 'oz', label: string) => (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '2px 0' }}>
-            <span style={{ width: 20, fontSize: 11, color: '#6d6880' }}>{label}</span>
+            <span style={{ width: 20, fontSize: 11, color: 'var(--muted)' }}>{label}</span>
             <input
               type="range"
               min={-100}
@@ -58,7 +58,7 @@ export function DebugTweaks() {
           </div>
         );
         return (
-          <div key={t} style={{ borderTop: '1px solid #e2dfec', paddingTop: 8, marginTop: 8 }}>
+          <div key={t} style={{ borderTop: '1px solid var(--border)', paddingTop: 8, marginTop: 8 }}>
             <div style={{ fontWeight: 700, fontSize: 13 }}>{t}-крепеж</div>
             <div style={{ display: 'flex', gap: 3, margin: '4px 0' }}>
               {rotBtn('X', 1, 'X+90')}
@@ -72,7 +72,7 @@ export function DebugTweaks() {
             {slider('oy', 'Y')}
             {slider('oz', 'Z')}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: 10, color: '#8b86a0' }}>
+              <span style={{ fontSize: 10, color: 'var(--muted-2)' }}>
                 r=({tw.rx}°,{tw.ry}°,{tw.rz}°) o=({tw.ox},{tw.oy},{tw.oz})
               </span>
               <button className="btn small" onClick={() => resetJointTweak(t)}>
