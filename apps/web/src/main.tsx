@@ -20,24 +20,33 @@ if (import.meta.env.DEV) {
 // --- автосохранение проекта в localStorage (восстановление при перезагрузке) ---
 const AUTOSAVE_KEY = 'furniture-scene-v1';
 
+let lastPersistedVersion = -1;
+
 function persistScene() {
   const s = useScene.getState();
+  lastPersistedVersion = s.version;
   if (!Object.keys(s.panels).length && !Object.keys(s.joints).length) {
     localStorage.removeItem(AUTOSAVE_KEY);
     return;
   }
-  localStorage.setItem(
-    AUTOSAVE_KEY,
-    JSON.stringify({
-      panels: Object.values(s.panels),
-      joints: Object.values(s.joints),
-      prices: s.prices,
-    }),
-  );
+  try {
+    localStorage.setItem(
+      AUTOSAVE_KEY,
+      JSON.stringify({
+        panels: Object.values(s.panels),
+        joints: Object.values(s.joints),
+        prices: s.prices,
+      }),
+    );
+  } catch (e) {
+    console.warn('Автосохранение не удалось (localStorage):', e);
+  }
 }
 
 let autosaveTimer: ReturnType<typeof setTimeout> | undefined;
 useScene.subscribe(() => {
+  // hovered/drag и прочие несодержательные поля не бампают version — не сбрасываем таймер зря
+  if (useScene.getState().version === lastPersistedVersion) return;
   clearTimeout(autosaveTimer);
   autosaveTimer = setTimeout(persistScene, 600);
 });

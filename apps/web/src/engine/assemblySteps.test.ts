@@ -3,8 +3,9 @@ import { readFileSync, existsSync } from 'node:fs';
 import { buildAssembly } from './assembly';
 import type { Joint, Panel } from './types';
 
+// фикстура = снимок библиотеки; обновлять копированием осознанно, канонические тесты привязаны к моделям внутри
 const libData = () => {
-  const path = ['../../apps/backend/data/library.json', '../../../apps/backend/data/library.json'].find(existsSync)!;
+  const path = ['src/__fixtures__/library.fixture.json', '__fixtures__/library.fixture.json'].find(existsSync)!;
   return JSON.parse(readFileSync(path, 'utf-8')) as { name: string; panels: unknown[]; joints: unknown[] }[];
 };
 

@@ -181,6 +181,26 @@ export async function renderAssemblyFrames(
     }
     return frames;
   } finally {
+    // панели: геометрия и материал созданы только для этого рендера — dispose
+    for (const m of Object.values(panelMeshes)) {
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+    }
+    // крепежи: материал — клон только этого рендера, а геометрия — общий
+    // кеш jointModels (переживает вызов), её не трогаем
+    for (const m of Object.values(jointMeshes)) {
+      (m.material as THREE.Material).dispose();
+    }
+    // зелёные конусы — геометрия и материал целиком свои
+    for (const { mesh } of coneGeos.values()) {
+      mesh.geometry.dispose();
+      (mesh.material as THREE.Material).dispose();
+    }
+    // материалы-шаблоны для .clone(): wood.map — общий кеш woodTexture(),
+    // сам текстурный объект не dispose'им, dispose материала его не трогает
+    wood.dispose();
+    baseJointMat.dispose();
+    renderer.forceContextLoss();
     renderer.dispose();
   }
 }

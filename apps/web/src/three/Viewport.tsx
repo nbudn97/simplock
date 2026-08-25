@@ -22,6 +22,8 @@ function LiveState() {
     viewportState.camera = state.camera;
     viewportState.width = state.size.width;
     viewportState.height = state.size.height;
+    viewportState.gl = state.gl;
+    viewportState.scene = state.scene;
     if (import.meta.env.DEV) {
       (window as unknown as { __three?: unknown }).__three = state;
     }
@@ -74,6 +76,8 @@ export function Viewport() {
   const hovered = useScene((s) => s.hovered);
   const placeMode = useUi((s) => s.placeMode);
   const productMode = useUi((s) => s.productMode);
+  const explode = useUi((s) => s.explode);
+  const setExplode = useUi((s) => s.setExplode);
   const empty = Object.keys(panels).length === 0 && Object.keys(joints).length === 0;
 
   // карточка состава наведённого крепежа: какие пазы заняты, какие свободны
@@ -140,6 +144,22 @@ export function Viewport() {
           {jointTip}
         </div>
       )}
+      <div className="view-tools">
+        <div className="tool-row">
+          <span className="tool-label">Взрыв:</span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={Math.round(explode * 100)}
+            onChange={(e) => setExplode(Number(e.target.value) / 100)}
+            style={{ width: 140 }}
+          />
+          {explode > 0 && (
+            <button className="cam-btn" onClick={() => setExplode(0)}>✕</button>
+          )}
+        </div>
+      </div>
       {empty && (
         <div className="empty-hint">
           <div className="empty-card">
@@ -154,7 +174,7 @@ export function Viewport() {
                   useScene.getState().loadDemo();
                 }}
               >
-                Демо: стойка + Cube Rule
+                Демо: полка + стенки (сборка стеллажа)
               </button>
               <button className="btn" onClick={() => useScene.getState().addPanel(500, 400)}>
                 + Добавить панель

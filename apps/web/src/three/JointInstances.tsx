@@ -31,6 +31,7 @@ export function JointInstances() {
   const hovered = useScene((s) => s.hovered);
   const version = useScene((s) => s.version);
   const assemblyStep = useUi((s) => (s.assemblyMode ? s.assemblyIndex : -1));
+  const explodeF = useUi((s) => s.explode);
 
   const [models, setModels] = useState<Record<JointType, THREE.BufferGeometry | null> | null>(null);
   const tweak = useUi((s) => s.jointTweak);
@@ -60,7 +61,7 @@ export function JointInstances() {
     dirty.current = true;
     // selection/hovered в зависимостях: клик должен подсвечивать крепёж сразу,
     // а не после следующей мутации сцены; assembly — переключение шага подсветки
-  }, [version, geos, selection, hovered, assemblyStep]);
+  }, [version, geos, selection, hovered, assemblyStep, explodeF]);
 
   const byType = useMemo(() => {
     const ids = Object.keys(joints).sort(sortById);
@@ -73,6 +74,15 @@ export function JointInstances() {
     if (!dirty.current) return;
     dirty.current = false;
     try {
+      const explodeF = useUi.getState().explode;
+      // тот же центр изделия из панелей (согласовано с PanelInstances)
+      let jcx = 0, jcy = 0, jcz = 0;
+      const allPanels = Object.values(useScene.getState().panels);
+      if (explodeF > 0 && allPanels.length) {
+        for (const p of allPanels) { jcx += p.position.x; jcy += p.position.y; jcz += p.position.z; }
+        jcx /= allPanels.length; jcy /= allPanels.length; jcz /= allPanels.length;
+      }
+
       for (const type of ['L', 'T', 'X'] as JointType[]) {
         const mesh = refs.current[type];
         if (!mesh) continue;
@@ -80,7 +90,13 @@ export function JointInstances() {
         mesh.count = Math.min(ids.length, JCAP);
         for (let i = 0; i < ids.length && i < JCAP; i++) {
           const j = joints[ids[i]];
-          dummy.position.set(j.position.x, j.position.y, j.position.z);
+          let px = j.position.x, py = j.position.y, pz = j.position.z;
+          if (explodeF > 0) {
+            px = jcx + (px - jcx) * (1 + explodeF * 0.6);
+            py = jcy + (py - jcy) * (1 + explodeF * 0.6);
+            pz = jcz + (pz - jcz) * (1 + explodeF * 0.6);
+          }
+          dummy.position.set(px, py, pz);
           dummy.quaternion.set(j.rotation.x, j.rotation.y, j.rotation.z, j.rotation.w);
           dummy.scale.set(1, 1, 1);
           dummy.updateMatrix();

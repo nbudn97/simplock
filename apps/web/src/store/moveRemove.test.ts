@@ -7,6 +7,11 @@ import { JOINT_DEFS, PANEL_CAP } from '../engine/constants';
 import { v3, dist } from '../engine/math';
 import type { Joint } from '../engine/types';
 
+/** Синтетические сборки этих тестов держат стык одним крепежом — предупреждение
+ *  «стык на одном крепеже» (HISTORY §48–49) здесь ожидаемо и из проверки исключается. */
+const issuesNoSingle = (...args: Parameters<typeof validateScene>) =>
+  validateScene(...args).filter((i) => i.kind !== 'single-joint-junction');
+
 const worstGrip = () => {
   let worst = 0;
   for (const j of Object.values(useScene.getState().joints)) {
@@ -66,7 +71,7 @@ describe('перетаскивание панели несёт соединён�
     }
     // все крепежи остались на рёбрах, заявки целы
     expect(worstGrip()).toBeLessThan(0.5);
-    expect(validateScene(st1.panels, st1.joints)).toEqual([]);
+    expect(issuesNoSingle(st1.panels, st1.joints)).toEqual([]);
   });
 
   it('скольжение гостя вдоль паза сохраняет заявку; оттаскивание в сторону снимает её', () => {
@@ -80,7 +85,7 @@ describe('перетаскивание панели несёт соединён�
     useScene.getState().movePanel(wall, { x: pos.x + run.x * 60, y: pos.y + run.y * 60, z: pos.z + run.z * 60 });
     let st = useScene.getState();
     expect(st.joints[lj].slots.B.occupiedBy?.panelId).toBe(wall);
-    expect(validateScene(st.panels, st.joints)).toEqual([]);
+    expect(issuesNoSingle(st.panels, st.joints)).toEqual([]);
 
     // прочь от крепежа — заявка честно снимается, конфликтов нет
     useScene.getState().movePanel(wall, v3(2000, 8, 2000));
@@ -97,7 +102,7 @@ describe('перетаскивание панели несёт соединён�
     const wallBefore = JSON.stringify(st0.panels[wall]);
     const jointsBefore = JSON.stringify(st0.joints);
 
-    // как beginDrag: точка отката перед началом перетаскивания
+    // как applyPendingMove: ленивая точка отката перед первой мутацией перетаскивания
     useScene.getState().markHistoryPoint();
     useScene.getState().movePanel(shelf, { ...st0.panels[shelf].position, x: st0.panels[shelf].position.x + 120 });
     useScene.getState().undo();
@@ -182,7 +187,7 @@ describe('удаление панели не уничтожает чужой к�
     expect(st2.joints[jid].slots.PY.occupiedBy?.panelId).toBe(ids[1]);
     expect(st2.joints[jid].slots.NY.occupiedBy?.panelId).toBe(ids[2]);
     expect(st2.joints[jid].slots.PX.occupiedBy?.panelId).toBe(shelf);
-    const issues = validateScene(st2.panels, st2.joints);
+    const issues = issuesNoSingle(st2.panels, st2.joints);
     expect(issues.filter((i) => i.kind !== 'floating-panel').map((i) => i.message)).toEqual([]);
   });
 });
@@ -200,6 +205,31 @@ describe('история и лимиты', () => {
     expect(useScene.getState().past.length).toBe(pastAfterAdd);
     expect(s.mountJoint('L', Object.keys(useScene.getState().panels)[0], 0)).not.toBeNull();
     expect(useScene.getState().past.length).toBe(pastAfterAdd + 1);
+  });
+
+  it('очистку сцены отменяет undo — панели и крепежи возвращаются', () => {
+    const s = useScene.getState();
+    s.loadDemo();
+    const demo = JSON.stringify({ panels: useScene.getState().panels, joints: useScene.getState().joints });
+    expect(Object.keys(useScene.getState().joints).length).toBeGreaterThan(0);
+
+    useScene.getState().clearAll();
+    expect(Object.keys(useScene.getState().panels)).toEqual([]);
+
+    useScene.getState().undo();
+    const st = useScene.getState();
+    expect(JSON.stringify({ panels: st.panels, joints: st.joints })).toBe(demo);
+  });
+
+  it('loadDemo — один шаг истории (clearAll внутри не пишет свою запись)', () => {
+    const s = useScene.getState();
+    s.addPanel(500, 400);
+    const before = JSON.stringify(useScene.getState().panels);
+    s.loadDemo();
+    expect(JSON.stringify(useScene.getState().panels)).not.toBe(before);
+
+    useScene.getState().undo();
+    expect(JSON.stringify(useScene.getState().panels)).toBe(before);
   });
 
   it('addPanel останавливается на PANEL_CAP и ничего не добавляет', () => {

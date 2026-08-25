@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
+    "presets": "vite-node scripts/buildPresets.mts",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -33,10 +33,9 @@ MARGIN = 34
 
 LIGHT = (0.45, 0.55, 0.7)
 WOOD = (0.80, 0.63, 0.40)
-NEW_PART = (1.0, 0.80, 0.16)      # детали текущего шага
 INSTALLED = (0.83, 0.82, 0.86)    # уже установленные панели
 JOINT_BODY = (0.33, 0.32, 0.38)   # установленные крепежи
-JOINT_STEP = (0.94, 0.50, 0.10)   # устанавливаемый крепёж
+JOINT_STEP = (0.94, 0.50, 0.10)   # новые детали шага (панели и крепежи) — #ef7f1a, цвет кадров stepFrames.ts (PANEL_HL/JOINT_STEP)
 INK = (0.13, 0.13, 0.16)
 MUTED = (0.42, 0.41, 0.47)
 
@@ -47,9 +46,6 @@ CORNERS = [
 FACES = [
     (1, 2, 6, 5), (0, 3, 7, 4), (2, 3, 7, 6), (0, 1, 5, 4), (4, 5, 6, 7), (0, 1, 2, 3),
 ]
-
-"""Хост-паз по типу крепежа — зеркало JOINT_DEFS.hostSlotId фронтенда."""
-HOST_SLOT = {"L": "A", "T": "L", "X": "PX"}
 
 """Габарит корпуса крепежа (локальные оси движка: X×Y профиль, Z выдавливание)
 и каналы пазов по чертежам img/: (кромка, начало, конец, глубина внутрь).
@@ -420,134 +416,8 @@ def _draw_items(c, items, mapper, color_of):
 
 
 # ------------------------------------------------------------------ шаги ----
-
-def build_steps(panels, joints):
-    """Шаги сборки «как у мебельщика» — зеркало engine/assembly.ts:
-    ярусы горизонтальных полок снизу вверх; в ярусе полки слева направо
-    (экранная ось X камеры сайта), затем стыковка (для L>0) и группа
-    вертикальных панелей, стоящих на этом ярусе."""
-
-    def thk_y(p):
-        return abs(_rot(_q(p), (0, 0, 1))[1]) > 0.9
-
-    def vert_extent(p):
-        d = p.get("actual", {})
-        q = _q(p)
-        e = abs(_rot(q, (d.get("length", 0), 0, 0))[1])
-        e += abs(_rot(q, (0, d.get("width", 0), 0))[1])
-        e += abs(_rot(q, (0, 0, p.get("thickness", 16)))[1])
-        return e
-
-    def screen_x(p):
-        return -math.sqrt(0.5) * (p["position"].get("x", 0) + p["position"].get("z", 0))
-
-    panels_by_id = {p.get("id"): p for p in panels}
-
-    guest_of = {}   # panelId -> [(joint, slotId)]
-    hosts_of = {}   # panelId -> [host-крепежи с хотя бы одним гостем; пустышки не показываются]
-    for j in joints:
-        slots = j.get("slots", {})
-        hs = HOST_SLOT.get(j.get("type"), next(iter(slots), None))
-        occ_guests = [
-            (sid, s["occupiedBy"])
-            for sid, s in slots.items()
-            if sid != hs and s.get("occupiedBy")
-        ]
-        host = slots.get(hs, {}).get("occupiedBy") if hs else None
-        if host and occ_guests:
-            hosts_of.setdefault(host["panelId"], []).append(j)
-        for sid, occ in occ_guests:
-            guest_of.setdefault(occ["panelId"], []).append((j, sid))
-
-    horiz = sorted([p for p in panels if thk_y(p)], key=lambda p: p["position"].get("y", 0))
-    verts = [p for p in panels if not thk_y(p)]
-
-    levels = []
-    for p in horiz:
-        y = p["position"].get("y", 0)
-        if levels and y - levels[-1][0]["position"].get("y", 0) <= 30:
-            levels[-1].append(p)
-        else:
-            levels.append([p])
-    for lv in levels:
-        lv.sort(key=screen_x)
-
-    walls_by_level = [[] for _ in levels]
-    for w in verts:
-        bottom = w["position"].get("y", 0) - vert_extent(w) / 2
-        best, best_top = -1, -1e18
-        for i, lv in enumerate(levels):
-            top = lv[0]["position"].get("y", 0) + 8
-            if top <= bottom + 30 and top > best_top:
-                best_top, best = top, i
-        if best >= 0:
-            walls_by_level[best].append(w)
-
-    for g in walls_by_level:
-        g.sort(key=screen_x)
-
-    def size_of(p):
-        d = p.get("actual", {})
-        return f"{d.get('length', '?')}×{d.get('width', '?')}"
-
-    covered = set()
-    steps = []
-
-    for L, shelves in enumerate(levels):
-        # полки яруса: панель + связанные крепежи оранжевым (свои непустые +
-        # посадочные на ВЕРТИКАЛЬНЫХ панелях; T-соседство в линии не показываем)
-        for s in shelves:
-            pid = s["id"]
-            hj = hosts_of.get(pid, [])
-            recv = set()
-            for j, _sid in guest_of.get(pid, []):
-                hp = panels_by_id.get(j.get("hostEdgeKey", "").split(":")[0])
-                if hp is None or not thk_y(hp):
-                    recv.add(j["id"])
-            new_joints = sorted({*recv, *(j["id"] for j in hj)})
-            green = []
-            text = f"Установите панель {pid} ({size_of(s)})."
-            if new_joints:
-                text += f" Крепежи шага: {', '.join(new_joints)} (оранжевые)."
-
-            covered.add(pid)
-            steps.append({
-                "kind": "panel",
-                "text": text,
-                "newPanels": [pid],
-                "newJoints": new_joints,
-                "greenSlots": green,
-            })
-
-        # группа вертикалей, стоящих на этом ярусе
-        wg = walls_by_level[L]
-        if wg:
-            green = []
-            for w in wg:
-                for j, sid in guest_of.get(w["id"], []):
-                    green.append({"jointId": j["id"], "slotId": sid})
-            ids = [w["id"] for w in wg]
-            steps.append({
-                "kind": "group",
-                "text": "Вставьте вертикальные панели " + ", ".join(ids) + " в свободные пазы крепежей — зелёные маркеры.",
-                "newPanels": ids,
-                "newJoints": [],
-                "greenSlots": green,
-            })
-            covered.update(ids)
-
-    # fallback: панели вне ярусов (нет горизонталей и т.п.)
-    for pid in sorted(set(panels_by_id) - covered):
-        p = panels_by_id[pid]
-        steps.append({
-            "kind": "panel",
-            "text": f"Установите панель {pid} ({size_of(p)}).",
-            "newPanels": [pid],
-            "newJoints": [],
-            "greenSlots": [],
-        })
-    return steps
-
+# Шаги сборки строит фронтенд (engine/assembly.ts, buildAssembly) и присылает
+# в запросе — единственный источник алгоритма, здесь только вёрстка PDF.
 
 def _step_scene_ids(steps, i):
     """Панели, собранные к концу шага i (накопительно, без дублей)."""
@@ -584,6 +454,28 @@ def _wrap(text, font, size, max_w):
     return lines
 
 
+def _ids_summary(ids, font, size, max_w):
+    """ID через запятую, пока влезают в ширину; остаток — «и ещё N» (без
+    обрезки посередине идентификатора)."""
+    joined = ", ".join(ids)
+    if pdfmetrics.stringWidth(joined, font, size) <= max_w:
+        return joined
+    shown = []
+    for pid in ids:
+        candidate = shown + [pid]
+        remaining = len(ids) - len(candidate)
+        tail = f" и ещё {remaining}" if remaining else ""
+        if pdfmetrics.stringWidth(", ".join(candidate) + tail, font, size) <= max_w:
+            shown = candidate
+        else:
+            break
+    if not shown:
+        shown = [ids[0]]
+    remaining = len(ids) - len(shown)
+    tail = f" и ещё {remaining}" if remaining else ""
+    return ", ".join(shown) + tail
+
+
 def _text(c, x, y, s, font, size, color=INK):
     c.setFont(font, size)
     c.setFillColorRGB(*color)
@@ -606,9 +498,10 @@ def _footer(c, page_no, total, font):
     c.drawRightString(PAGE_W - MARGIN, MARGIN - 22, f"стр. {page_no} / {total}")
 
 
-def build_pdf(panels, joints, frames=None):
+def build_pdf(panels, joints, steps, frames=None):
+    """steps — шаги сборки в формате AssemblyStep (engine/assembly.ts),
+    построены фронтендом и присланы как есть."""
     font, font_b = _ensure_fonts()
-    steps = build_steps(panels, joints)
     total_pages = len(steps) + 1
     buf = io.BytesIO()
     c = rl_canvas.Canvas(buf, pagesize=landscape(A4))
@@ -669,16 +562,15 @@ def build_pdf(panels, joints, frames=None):
         for (ln, wd), ids in sorted(unique.items(), key=lambda kv: (-kv[0][0] * kv[0][1], kv[0])):
             _text(c, info_x + 6, row_y, f"{ln} × {wd}", font, 10.5)
             _text(c, info_x + 150, row_y, str(len(ids)), font, 10.5)
-            _text(c, info_x + 230, row_y, ", ".join(ids)[:60], font, 10.5)
+            _text(c, info_x + 230, row_y, _ids_summary(ids, font, 10.5, 196), font, 10.5)
             c.line(info_x, row_y - 5, info_x + 430, row_y - 5)
             row_y -= 17
     else:
         _text(c, info_x + 6, row_y, "В изделии нет панелей", font, 10.5, MUTED)
 
     hint_y = MARGIN + 46
-    _swatch(c, info_x, hint_y, 10, NEW_PART, "детали текущего шага", font)
+    _swatch(c, info_x, hint_y, 10, JOINT_STEP, "новые детали шага", font)
     _swatch(c, info_x, hint_y - 18, 10, INSTALLED, "установлены ранее", font)
-    _swatch(c, info_x, hint_y - 36, 10, JOINT_STEP, "устанавливаемый крепеж", font)
 
     # изометрия изделия целиком справа: реальный кадр (если есть) или вектор
     cover = frame_image(0)
@@ -727,7 +619,7 @@ def build_pdf(panels, joints, frames=None):
             def color_of(it):
                 if it["kind"] == "joint":
                     return JOINT_STEP if it["id"] in orange_joints else JOINT_BODY
-                return NEW_PART if it["id"] in new_panels else INSTALLED
+                return JOINT_STEP if it["id"] in new_panels else INSTALLED
 
             scene_items = placed_panels + placed_joints
             if scene_items:
@@ -756,19 +648,10 @@ def build_pdf(panels, joints, frames=None):
                 _text(c, right_x, ty, f"• {_panel_label(pid, panels)}", font, 10.5)
                 _text(c, right_x + 230, ty, size_txt, font, 10.5, MUTED)
                 ty -= 15.5
-        elif step["kind"] == "dock":
-            ty -= 12
-            _text(c, right_x, ty, "Крепежи шага", font_b, 12)
-            ty -= 18
-            for line in _wrap(", ".join(step["newJoints"]), font, 10.5, right_w):
-                _text(c, right_x, ty, line, font, 10.5)
-                ty -= 14
 
         ty -= 14
-        _swatch(c, right_x, ty, 10, NEW_PART, "новые детали шага", font)
-        _swatch(c, right_x + 160, ty, 10, INSTALLED, "уже установлены", font)
-        ty -= 26
-        _swatch(c, right_x, ty, 10, JOINT_STEP, "крепежи шага", font)
+        _swatch(c, right_x, ty, 10, JOINT_STEP, "новые детали шага", font)
+        _swatch(c, right_x + 160, ty, 10, INSTALLED, "установлены ранее", font)
 
         # прогресс
         bar_y = MARGIN + 8

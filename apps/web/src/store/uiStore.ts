@@ -93,6 +93,8 @@ interface UiState {
   confirm: ConfirmState | null;
   dimsVisible: boolean;
   slotsVisible: boolean;
+  explode: number;
+  setExplode: (v: number) => void;
   shortcutsOpen: boolean;
   libraryOpen: boolean;
   libraryItems: LibraryItem[];
@@ -139,6 +141,7 @@ export const useUi = create<UiState>((set, get) => ({
   confirm: null,
   dimsVisible: loadDimsVisible(),
   slotsVisible: loadSlotsVisible(),
+  explode: 0,
   shortcutsOpen: false,
   assemblyMode: false,
   assemblyIndex: 0,
@@ -212,6 +215,8 @@ export const useUi = create<UiState>((set, get) => ({
       // ignore
     }
   },
+
+  setExplode: (v) => set({ explode: Math.max(0, Math.min(1, v)) }),
 
   setShortcutsOpen: (b) => set({ shortcutsOpen: b }),
 

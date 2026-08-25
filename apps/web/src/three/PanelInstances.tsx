@@ -34,6 +34,7 @@ export function PanelInstances() {
   const hovered = useScene((s) => s.hovered);
   const version = useScene((s) => s.version);
   const assemblyStep = useUi((s) => (s.assemblyMode ? s.assemblyIndex : -1));
+  const explodeF = useUi((s) => s.explode);
 
   const meshRef = useRef<THREE.InstancedMesh>(null!);
   const dummy = useMemo(() => new THREE.Object3D(), []);
@@ -56,7 +57,7 @@ export function PanelInstances() {
     map.repeat.set(rx, ry);
     // selection/hovered в зависимостях: клик должен подсвечивать панель сразу,
     // а не после следующей мутации сцены; assembly — переключение шага подсветки
-  }, [version, ids, panels, map, selection, hovered, assemblyStep]);
+  }, [version, ids, panels, map, selection, hovered, assemblyStep, explodeF]);
 
   useFrame(() => {
     if (!dirty.current) return;
@@ -65,11 +66,26 @@ export function PanelInstances() {
       const mesh = meshRef.current;
       if (!mesh) return;
 
+      const explodeF = useUi.getState().explode;
+      // центр изделия для взрыв-схемы (вычисляется один раз за кадр)
+      let cx = 0, cy = 0, cz = 0;
+      if (explodeF > 0 && ids.length) {
+        for (const p of panelsArr) { cx += p.position.x; cy += p.position.y; cz += p.position.z; }
+        cx /= ids.length; cy /= ids.length; cz /= ids.length;
+      }
+
       mesh.count = Math.min(ids.length, CAP);
 
       for (let i = 0; i < ids.length && i < CAP; i++) {
         const p = panelsArr[i];
-        dummy.position.set(p.position.x, p.position.y, p.position.z);
+        let px = p.position.x, py = p.position.y, pz = p.position.z;
+        if (explodeF > 0) {
+          // пропорциональный разлёт: чем дальше панель от центра, тем больше сдвиг
+          px = cx + (px - cx) * (1 + explodeF * 0.6);
+          py = cy + (py - cy) * (1 + explodeF * 0.6);
+          pz = cz + (pz - cz) * (1 + explodeF * 0.6);
+        }
+        dummy.position.set(px, py, pz);
         dummy.quaternion.set(p.rotation.x, p.rotation.y, p.rotation.z, p.rotation.w);
         dummy.scale.set(p.actual.length, p.actual.width, p.thickness);
         dummy.updateMatrix();

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Toolbar } from './ui/Toolbar';
 import { Catalog } from './ui/Catalog';
 import { Inspector } from './ui/Inspector';

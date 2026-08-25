@@ -7,8 +7,9 @@ import { dist, v3 } from '../engine/math';
 import { JOINT_DEFS } from '../engine/constants';
 import type { Joint, Panel } from '../engine/types';
 
+// фикстура = снимок библиотеки; обновлять копированием осознанно, канонические тесты привязаны к моделям внутри
 const libData = () => {
-  const path = ['../../apps/backend/data/library.json', '../../../apps/backend/data/library.json'].find(existsSync)!;
+  const path = ['src/__fixtures__/library.fixture.json', '__fixtures__/library.fixture.json'].find(existsSync)!;
   return JSON.parse(readFileSync(path, 'utf-8')) as { name: string; panels: unknown[]; joints: unknown[] }[];
 };
 

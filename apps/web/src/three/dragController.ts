@@ -19,6 +19,8 @@ let dragState: {
   startClientY: number;
   /** стартовые позиции всех панелей и крепежей (режим «изделие целиком») */
   productStart: { panels: Record<string, V3>; joints: Record<string, V3> } | null;
+  /** точка отката уже поставлена (ставится лениво — на первое реальное движение) */
+  historyPushed: boolean;
 } | null = null;
 
 /** изделие движется на фиксированное число мм на 1 пиксель мыши (не зависит от зума) */
@@ -43,7 +45,8 @@ export function beginDrag(e: ThreeEvent<PointerEvent>, id: string, kind: 'panel'
   const obj = kind === 'panel' ? store.panels[id] : store.joints[id];
   if (!obj) return;
   e.stopPropagation();
-  store.markHistoryPoint();
+  // точку отката ставит applyPendingMove на первое реальное движение: иначе
+  // каждый клик-выделение забивал историю, а установка крепежа писала две записи
 
   if (kind === 'panel') {
     const mode = useUi.getState().placeMode;
@@ -90,6 +93,7 @@ export function beginDrag(e: ThreeEvent<PointerEvent>, id: string, kind: 'panel'
     grab,
     startPos: { ...obj.position },
     productStart,
+    historyPushed: false,
     raycaster: new THREE.Raycaster(),
     camera: e.camera,
     dom: e.nativeEvent.target as HTMLCanvasElement,
@@ -129,6 +133,11 @@ function applyPendingMove() {
   const { id, kind, startPos, newPos, clientX, clientY } = pendingMove;
   pendingMove = null;
   const store = useScene.getState();
+  // ленивая точка отката: одна на всё перетаскивание, перед первой мутацией
+  if (!dragState.historyPushed) {
+    store.markHistoryPoint();
+    dragState.historyPushed = true;
+  }
   if (kind === 'product') {
     const dx = newPos.x - startPos.x;
     const dy = newPos.y - startPos.y;
@@ -179,6 +188,12 @@ function onDragUp() {
 function onDragKey(ev: KeyboardEvent) {
   if (ev.key === 'Escape' && dragState) {
     const store = useScene.getState();
+    // откат на снимок до перетаскивания — вернутся и позиции, и снятые заявки
+    // на пазы; если панель ещё не двигали, откатывать нечего
+    if (dragState.historyPushed) {
+      store.undo();
+      store.setMessage('Перетаскивание отменено');
+    }
     store.endDrag(dragState.id);
     cleanup();
   }

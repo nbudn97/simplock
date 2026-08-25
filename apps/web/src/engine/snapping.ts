@@ -457,6 +457,24 @@ export function isSeatedIn(joint: Joint, slotId: string, panel: Panel, tol = 6):
 const CLAIM_TOL = 6;
 
 /**
+ * Каким ребром панель сидит в пазу с упором в мировой точке `stop`: торцевым
+ * (|проекция на длину| = длина/2 → e1/e3) либо продольной кромкой
+ * (|проекция на ширину| = ширина/2 → e2/e0). Кромка должна быть на границе
+ * габарита, а не внутри него; null — упор не лежит ни на одной кромке, ребро по
+ * геометрии не определяется. Записывается в occupiedBy.edge и влияет на
+ * «Видимую часть» панели (panelHidden/visibleDims).
+ */
+export function guestEdgeAt(panel: Panel, stop: V3, tol = CLAIM_TOL): 0 | 1 | 2 | 3 | null {
+  const ax = panelAxes(panel);
+  const rel = sub(stop, panel.position);
+  const offEnd = Math.abs(Math.abs(dot(rel, ax.len)) - panel.actual.length / 2);
+  const offSide = Math.abs(Math.abs(dot(rel, ax.wid)) - panel.actual.width / 2);
+  if (offEnd <= tol && offEnd <= offSide) return dot(rel, ax.len) >= 0 ? 1 : 3;
+  if (offSide <= tol) return dot(rel, ax.wid) >= 0 ? 2 : 0;
+  return null;
+}
+
+/**
  * Занять свободные пазы крепежа панелями, которые уже физически стоят в них.
  * Крепёж, поставленный кликом на ребро существующей сборки, создаётся только с
  * занятым хост-пазом — соседние панели, стоящие в его свободных пазах вплотную
@@ -491,13 +509,7 @@ export function claimExistingPanels(joint: Joint, panels: Record<string, Panel>)
       const ax = panelAxes(p);
       if (!isParallel(ax.thk, normW)) continue;
       if (!panelContains(p, stop, CLAIM_TOL)) continue;
-      const rel = sub(stop, p.position);
-      // кромка должна быть на границе габарита, а не внутри него
-      const offEnd = Math.abs(Math.abs(dot(rel, ax.len)) - p.actual.length / 2);
-      const offSide = Math.abs(Math.abs(dot(rel, ax.wid)) - p.actual.width / 2);
-      let edge: number | null = null;
-      if (offEnd <= CLAIM_TOL && offEnd <= offSide) edge = dot(rel, ax.len) >= 0 ? 1 : 3;
-      else if (offSide <= CLAIM_TOL) edge = dot(rel, ax.wid) >= 0 ? 2 : 0;
+      const edge = guestEdgeAt(p, stop);
       if (edge === null) continue;
       slots = { ...slots, [sd.id]: { id: sd.id, occupiedBy: { panelId: pid, edge } } };
       break; // один габаритный слот — одна панель

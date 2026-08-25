@@ -24,14 +24,3 @@ export function visibleDims(p: Panel, h: PanelHidden) {
     width: p.actual.width - h.side0 - h.side1,
   };
 }
-
-export function edgeConnected(panelId: string, edge: number, joints: Record<string, Joint>): boolean {
-  for (const j of Object.values(joints)) {
-    for (const slot of Object.values(j.slots)) {
-      if (slot.occupiedBy && slot.occupiedBy.panelId === panelId && slot.occupiedBy.edge === edge) {
-        return true;
-      }
-    }
-  }
-  return false;
-}

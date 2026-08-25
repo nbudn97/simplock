@@ -1,9 +1,10 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useScene } from '../store/sceneStore';
 import { useUi } from '../store/uiStore';
 import { buildCutList } from '../engine/cost';
 import { buildAssembly } from '../engine/assembly';
 import { renderAssemblyFrames } from '../three/stepFrames';
+import { exportScreenshot } from '../three/viewportState';
 import { SHEET } from '../engine/constants';
 
 /** Иконка бренда — переплетённая лента (из фирменного стиля Simple) */
@@ -50,12 +51,21 @@ export function Toolbar() {
   const redo = useScene((s) => s.redo);
   const canUndo = useScene((s) => s.past.length > 0);
   const canRedo = useScene((s) => s.future.length > 0);
+  const pastDepth = useScene((s) => s.past.length);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const dimsVisible = useUi((s) => s.dimsVisible);
   const setDimsVisible = useUi((s) => s.setDimsVisible);
   const slotsVisible = useUi((s) => s.slotsVisible);
   const setSlotsVisible = useUi((s) => s.setSlotsVisible);
   const setLibraryOpen = useUi((s) => s.setLibraryOpen);
-  const ui = useUi();
+  const setCutlistLoading = useUi((s) => s.setCutlistLoading);
+  const setCutlistOpen = useUi((s) => s.setCutlistOpen);
+  const setCutlistData = useUi((s) => s.setCutlistData);
+  const setInstructionsOpen = useUi((s) => s.setInstructionsOpen);
+  const setInstructionsText = useUi((s) => s.setInstructionsText);
+  const setInstructionsLoading = useUi((s) => s.setInstructionsLoading);
+  const assemblyMode = useUi((s) => s.assemblyMode);
+  const setAssemblyMode = useUi((s) => s.setAssemblyMode);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const generateCutlist = async () => {
@@ -64,8 +74,8 @@ export function Toolbar() {
       setMessage('Сцена пуста — добавьте панели');
       return;
     }
-    ui.setCutlistLoading(true);
-    ui.setCutlistOpen(true);
+    setCutlistLoading(true);
+    setCutlistOpen(true);
     try {
       const res = await fetch('/api/v1/cutlist', {
         method: 'POST',
@@ -73,9 +83,9 @@ export function Toolbar() {
         body: JSON.stringify({ sheet: SHEET, panels: cutPanels }),
       });
       const data = await res.json();
-      ui.setCutlistData(data);
+      setCutlistData(data);
     } catch (e) {
-      ui.setCutlistData({
+      setCutlistData({
         totalSheets: 0,
         usage: 0,
         waste: 0,
@@ -84,7 +94,7 @@ export function Toolbar() {
         error: 'Бэкенд недоступен. Запустите FastAPI: uvicorn app.main:app (порт 8200)',
       });
     }
-    ui.setCutlistLoading(false);
+    setCutlistLoading(false);
   };
 
   const generateInstructions = async () => {
@@ -93,9 +103,9 @@ export function Toolbar() {
       setMessage('Нет соединений — нечего собирать');
       return;
     }
-    ui.setInstructionsOpen(true);
-    ui.setInstructionsText(steps.map((s) => s.text));
-    ui.setInstructionsLoading(true);
+    setInstructionsOpen(true);
+    setInstructionsText(steps.map((s) => s.text));
+    setInstructionsLoading(true);
 
     // кадры реальных 3D-моделей (клиентский рендер, как в рабочем окне).
     // При сбое WebGL/моделей — запрос без кадров, бэкенд построит векторный вид.
@@ -113,6 +123,7 @@ export function Toolbar() {
         body: JSON.stringify({
           panels: Object.values(panels),
           joints: Object.values(joints),
+          steps,
           frames,
         }),
       });
@@ -128,7 +139,7 @@ export function Toolbar() {
     } catch (e) {
       setMessage('PDF недоступен (бэкенд выключен) — показаны текстовые шаги');
     }
-    ui.setInstructionsLoading(false);
+    setInstructionsLoading(false);
   };
 
   return (
@@ -144,6 +155,37 @@ export function Toolbar() {
         <button className="btn" disabled={!canUndo} onClick={undo} title="Ctrl+Z">
           Отменить
         </button>
+        <div style={{ position: 'relative' }}>
+          <button
+            className="btn"
+            disabled={!canUndo}
+            onClick={() => setHistoryOpen(!historyOpen)}
+            title="История изменений"
+            style={{ padding: '0 6px', fontSize: 10 }}
+          >
+            ▾
+          </button>
+          {historyOpen && (
+            <div
+              className="history-dropdown"
+              onMouseLeave={() => setHistoryOpen(false)}
+            >
+              {Array.from({ length: pastDepth }, (_, i) => pastDepth - i).map((depth) => (
+                <button
+                  key={depth}
+                  className="history-item"
+                  onClick={() => {
+                    for (let k = 0; k < depth; k++) useScene.getState().undo();
+                    setHistoryOpen(false);
+                  }}
+                >
+                  Шаг {pastDepth - depth + 1}
+                </button>
+              ))}
+              {!pastDepth && <span className="hint">Нет действий</span>}
+            </div>
+          )}
+        </div>
         <button className="btn" disabled={!canRedo} onClick={redo} title="Ctrl+Shift+Z / Ctrl+Y">
           Повторить
         </button>
@@ -161,6 +203,9 @@ export function Toolbar() {
         >
           Пазы
         </button>
+        <button className="btn" onClick={exportScreenshot} title="Скриншот сцены → simplock-view.png">
+          📷
+        </button>
         <button className="btn primary" onClick={generateCutlist}>
           Сгенерировать раскладку
         </button>
@@ -168,8 +213,8 @@ export function Toolbar() {
           Инструкция по сборке
         </button>
         <button
-          className={ui.assemblyMode ? 'btn on' : 'btn'}
-          onClick={() => ui.setAssemblyMode(!ui.assemblyMode)}
+          className={assemblyMode ? 'btn on' : 'btn'}
+          onClick={() => setAssemblyMode(!assemblyMode)}
           disabled={!Object.keys(joints).length}
           title="Пошаговая сборка: подсветка следующего узла прямо в сцене"
         >

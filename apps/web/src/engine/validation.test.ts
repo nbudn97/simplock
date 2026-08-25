@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { readFileSync, existsSync } from 'node:fs';
 import { validateScene } from './validation';
 import { useScene } from '../store/sceneStore';
 import { add as vadd, mulS, v3 } from './math';
@@ -139,14 +140,51 @@ describe('validateScene', () => {
     expect(issues2.some((i) => i.kind === 'dangling-ref' && i.level === 'error')).toBe(true);
   });
 
-  it('реальная сборка (полка + L + стенка в свободном пазу) — чисто', () => {
+  it('стык на одном крепеже (полка + L + стенка в свободном пазу) — warn', () => {
     const s = useScene.getState();
     const shelfId = s.addPanel(500, 400);
     s.mountJoint('L', shelfId, 1);
-    s.addPanel(400, 400); // вставляется в свободный паз L
+    const wallId = s.addPanel(400, 400); // вставляется в свободный паз L
     const st = useScene.getState();
     expect(Object.keys(st.joints).length).toBe(1);
+    const issues = validateScene(st.panels, st.joints);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({
+      level: 'warn',
+      kind: 'single-joint-junction',
+      target: { type: 'joint', id: Object.keys(st.joints)[0] },
+    });
+    expect(issues[0].message).toContain(shelfId);
+    expect(issues[0].message).toContain(wallId);
+  });
+
+  it('тот же стык на паре крепежей одного ребра — предупреждения нет', () => {
+    const s = useScene.getState();
+    const shelfId = s.addPanel(500, 400);
+    const e1 = panelEdges(useScene.getState().panels[shelfId])[1];
+    // оба крепежа ДО стенки: иначе умный разворот (§23) отвернёт второй от неё
+    const j1 = useScene.getState().mountJoint('L', shelfId, 1, e1.start)!;
+    const j2 = useScene.getState().mountJoint('L', shelfId, 1, e1.end)!;
+    const wallId = s.addPanel(400, 400); // садится в паз j1, claimSlots заявляет j2
+
+    const st = useScene.getState();
+    expect(st.joints[j1].slots.B.occupiedBy?.panelId).toBe(wallId);
+    expect(st.joints[j2].slots.B.occupiedBy?.panelId).toBe(wallId);
     expect(validateScene(st.panels, st.joints)).toEqual([]);
+  });
+
+  it('пять пресетов библиотеки — 0 issues (стыки держат пары крепежей)', () => {
+    // фикстура = снимок библиотеки (см. store/regressAll.test.ts) — не живой пользовательский файл
+    const libPath = ['src/__fixtures__/library.fixture.json', '__fixtures__/library.fixture.json'].find(existsSync);
+    expect(libPath, 'library.fixture.json не найден').toBeDefined();
+    const lib = JSON.parse(readFileSync(libPath!, 'utf-8')) as { name: string; panels: unknown[]; joints: unknown[] }[];
+    for (const name of ['Стол письменный', 'Журнальный столик', 'Кровать 1400×2000', 'ТВ-тумба', 'Шкаф']) {
+      const item = lib.find((x) => x.name === name);
+      expect(item, name).toBeDefined();
+      useScene.getState().loadFromFile({ panels: item!.panels, joints: item!.joints } as never);
+      const st = useScene.getState();
+      expect(validateScene(st.panels, st.joints).map((i) => i.message), name).toEqual([]);
+    }
   });
 
   it('стенка между полками: верхний торец в подвесном крепеже под верхней полкой — НЕ конфликт', () => {

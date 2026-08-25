@@ -1,14 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { useScene } from './sceneStore';
-import { jointGripPoint, rotateLocal } from '../engine/snapping';
+import { guestEdgeAt, jointGripPoint, rotateLocal } from '../engine/snapping';
+import { worldSlots } from '../engine/joints';
 import { validateScene } from '../engine/validation';
 import { JOINT_DEFS } from '../engine/constants';
 import { dist } from '../engine/math';
 import type { Joint } from '../engine/types';
 
+// фикстура = снимок библиотеки; обновлять копированием осознанно, канонические тесты привязаны к моделям внутри
 const libData = () => {
-  const path = ['../../apps/backend/data/library.json', '../../../apps/backend/data/library.json'].find(existsSync)!;
+  const path = ['src/__fixtures__/library.fixture.json', '__fixtures__/library.fixture.json'].find(existsSync)!;
   return JSON.parse(readFileSync(path, 'utf-8')) as { name: string; panels: unknown[]; joints: unknown[] }[];
 };
 
@@ -62,6 +64,30 @@ describe('регрессия всех моделей библиотеки', () =
       }
     });
   }
+
+  it('все модели: записанное ребро паза совпадает с геометрией упора', () => {
+    const bad: string[] = [];
+    for (const item of lib) {
+      const s = useScene.getState();
+      s.clearAll();
+      s.loadFromFile({ panels: item.panels, joints: item.joints } as never);
+      const st = useScene.getState();
+      for (const j of Object.values(st.joints)) {
+        const hostSlotId = JOINT_DEFS[j.type].hostSlotId;
+        for (const ws of worldSlots(j)) {
+          const slot = j.slots[ws.def.id];
+          if (ws.def.id === hostSlotId || !slot?.occupiedBy) continue;
+          const g = st.panels[slot.occupiedBy.panelId];
+          if (!g) continue;
+          const edge = guestEdgeAt(g, ws.snapPoint);
+          // null — панель не на упоре («замороженная» ручная посадка), ребро не проверяем
+          if (edge === null || edge === slot.occupiedBy.edge) continue;
+          bad.push(`${item.name} ${j.id}.${ws.def.id} (${g.id}): записано e${slot.occupiedBy.edge}, геометрия e${edge}`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
 
   it('Стеллаж 2х2: ремонт при загрузке — верхние T занимают пазы стоящими p28/p22', () => {
     const item = lib.find((i) => i.name.includes('2х2'));

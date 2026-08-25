@@ -6,16 +6,16 @@ import { rotateLocal, slotGuestExtent } from './snapping';
 /**
  * Валидация сцены — чистые проверки поверх данных (без Three.js).
  * Предупреждает о «висящих» панелях, конфликтных посадках (панель физически
- * не может сидеть на упоре заявленного паза) и битых ссылках после загрузки
- * файла. Намеренно НЕ проверяет «крепёж без гостей»: сразу после установки
- * крепежа свободные пазы — нормальный рабочий процесс.
+ * не может сидеть на упоре заявленного паза), стыках на одном крепеже и битых
+ * ссылках после загрузки файла. Намеренно НЕ проверяет «крепёж без гостей»:
+ * сразу после установки крепежа свободные пазы — нормальный рабочий процесс.
  */
 
 export type IssueLevel = 'error' | 'warn';
 
 export interface SceneIssue {
   level: IssueLevel;
-  kind: 'floating-panel' | 'seat-conflict' | 'dangling-ref';
+  kind: 'floating-panel' | 'seat-conflict' | 'dangling-ref' | 'single-joint-junction';
   target: { type: 'panel' | 'joint'; id: string };
   message: string;
 }
@@ -102,6 +102,35 @@ export function validateScene(panels: Record<string, Panel>, joints: Record<stri
         seatConflicts.get(occ.panelId)!.add(j.id);
       }
     }
+  }
+
+  // Стык на одном крепеже (HISTORY §48–49): неупорядоченная пара хост↔гость
+  // должна держаться минимум двумя крепежами, разнесёнными по поверхности
+  // контакта — иначе борт держится на одном уголке и вращается вокруг него.
+  // Это не «крепёж без гостей» (см. шапку): там свободный паз — незаконченный
+  // шаг сборки, здесь стык уже собран, но слабый.
+  const junctions = new Map<string, string[]>();
+  for (const j of Object.values(joints)) {
+    const hostId = j.hostEdgeKey.split(':')[0];
+    if (!panels[hostId]) continue;
+    for (const [sid, sl] of Object.entries(j.slots)) {
+      if (sid === JOINT_DEFS[j.type].hostSlotId || !sl.occupiedBy) continue;
+      const guestId = sl.occupiedBy.panelId;
+      if (guestId === hostId || !panels[guestId]) continue;
+      const key = [hostId, guestId].sort().join('↔');
+      const held = junctions.get(key) ?? [];
+      if (!held.includes(j.id)) held.push(j.id);
+      junctions.set(key, held);
+    }
+  }
+  for (const [key, held] of junctions) {
+    if (held.length !== 1) continue;
+    issues.push({
+      level: 'warn',
+      kind: 'single-joint-junction',
+      target: { type: 'joint', id: held[0] },
+      message: `Стык ${key} держится на одном крепеже — добавьте второй`,
+    });
   }
 
   // один пункт на панель: клик выбирает первый конфликтный крепеж (развернуть/удалить)

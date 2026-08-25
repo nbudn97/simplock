@@ -3,7 +3,7 @@ import type { Joint, JointType, Panel, Prices, SnapCandidate, V3 } from '../engi
 import { DEFAULT_PRICES, JOINT_DEFS, PANEL_CAP, JOINT_CAP, PANEL_THICKNESS } from '../engine/constants';
 import { qID, quatFromAxisAngle, quatMul, v3, mulS, add, sub, dot, lerp, clamp, dist, isParallel, rotateV, quantize } from '../engine/math';
 import { sameOrientation, panelAxes, panelEdges, panelContains } from '../engine/panelGeometry';
-import { findSnap, mountJointOnEdge, jointWorldPosition, projectJointToEdge, seatInSlot, slotGuestExtent, isSeatedIn, basisForHost, currentFlip, claimExistingPanels, jointGripPoint, rotateLocal } from '../engine/snapping';
+import { findSnap, mountJointOnEdge, jointWorldPosition, projectJointToEdge, seatInSlot, slotGuestExtent, isSeatedIn, basisForHost, currentFlip, claimExistingPanels, guestEdgeAt, jointGripPoint, rotateLocal } from '../engine/snapping';
 import { makeJoint, worldSlots } from '../engine/joints';
 
 export interface SceneSnapshot {
@@ -14,6 +14,11 @@ export interface SceneSnapshot {
 
 const HISTORY_LIMIT = 50;
 let suppressHistory = false;
+/** программные сборки (скрипты пресетов): addPanel без автопоиска свободных пазов */
+let suppressAutoInsert = false;
+export function setSuppressAutoInsert(v: boolean): void {
+  suppressAutoInsert = v;
+}
 
 function snapshotFrom(s: SceneState): SceneSnapshot {
   return { panels: s.panels, joints: s.joints, jointsByEdge: s.jointsByEdge };
@@ -73,7 +78,7 @@ interface SceneState {
   endDrag: (panelId: string) => void;
   applySnapCandidate: (panelId: string, candidate: SnapCandidate) => void;
   mountJoint: (type: 'L' | 'T' | 'X', hostPanelId: string, hostEdge: number, point?: V3, viewFrom?: V3) => string | null;
-  snapIntoSlot: (panelId: string, jointId: string, slotId: string, edge: number) => void;
+  snapIntoSlot: (panelId: string, jointId: string, slotId: string) => void;
   setMessage: (m: string | null) => void;
   loadDemo: () => void;
   clearAll: () => void;
@@ -202,11 +207,11 @@ export const useScene = create<SceneState>((set, get) => ({
     const p = makeDefaultPanel(length, width);
     p.id = id;
 
-    const insert = findFreeSlotInsert(s.joints, s.panels, p);
+    const insert = suppressAutoInsert ? null : findFreeSlotInsert(s.joints, s.panels, p);
     if (insert) {
       p.position = insert.position;
       p.rotation = insert.rotation;
-      const joints = claimSlots(s.joints, p, insert.edge);
+      const joints = claimSlots(s.joints, p);
       set((st) => ({
         panels: { ...st.panels, [id]: p },
         joints,
@@ -217,9 +222,6 @@ export const useScene = create<SceneState>((set, get) => ({
     }
 
     const count = Object.keys(s.panels).length;
-    if (count >= PANEL_CAP) {
-      set({ message: `Лимит панелей (${PANEL_CAP}) — больше не отрисовываются в сцене` });
-    }
     const spawn = v3(((count % 6) - 2.5) * 140, PANEL_THICKNESS / 2, Math.floor(count / 6) * 170);
     p.position = position ?? spawn;
     p.rotation = rotation ?? quatFromAxisAngle(v3(1, 0, 0), 90);
@@ -309,9 +311,9 @@ export const useScene = create<SceneState>((set, get) => ({
 
   removeJoint: (id) => {
     const s = get();
-    pushHistory();
     const j = s.joints[id];
     if (!j) return;
+    pushHistory();
     const joints = { ...s.joints };
     delete joints[id];
     const jointsByEdge = { ...s.jointsByEdge };
@@ -326,17 +328,15 @@ export const useScene = create<SceneState>((set, get) => ({
 
   select: (sel) => set({ selection: sel }),
   setHover: (id) => set({ hovered: id }),
-  setPrices: (p) => {
-    pushHistory();
-    set({ prices: p });
-  },
+  // цены не входят в SceneSnapshot — точка отката для них пустая, не пишем
+  setPrices: (p) => set({ prices: p }),
   setMessage: (m) => set({ message: m }),
 
   rotatePanel: (id, axis) => {
     const s = get();
-    pushHistory();
     const p = s.panels[id];
     if (!p) return;
+    pushHistory();
     const q = quatFromAxisAngle(axis === 'X' ? v3(1, 0, 0) : axis === 'Y' ? v3(0, 1, 0) : v3(0, 0, 1), 90);
     const rotation = quatMul(p.rotation, q);
     const oldMin = panelMinCornerZ(p);
@@ -616,7 +616,7 @@ export const useScene = create<SceneState>((set, get) => ({
     if (candidate.kind === 'reuse' && candidate.jointId && candidate.slotId) {
       if (!s.joints[candidate.jointId]) return;
       set({
-        joints: claimSlots(s.joints, seated, candidate.guestEdge),
+        joints: claimSlots(s.joints, seated),
         panels: { ...s.panels, [panelId]: seated },
         drag: null,
         version: s.version + 1,
@@ -642,7 +642,7 @@ export const useScene = create<SceneState>((set, get) => ({
       if (candidate.slotId) joint.slots[candidate.slotId].occupiedBy = { panelId, edge: candidate.guestEdge };
 
       set({
-        joints: claimSlots({ ...s.joints, [joint.id]: joint }, seated, candidate.guestEdge),
+        joints: claimSlots({ ...s.joints, [joint.id]: joint }, seated),
         jointsByEdge: {
           ...s.jointsByEdge,
           [nj.hostEdgeKey]: [...(s.jointsByEdge[nj.hostEdgeKey] ?? []), joint.id],
@@ -706,17 +706,17 @@ export const useScene = create<SceneState>((set, get) => ({
     return joint.id;
   },
 
-  snapIntoSlot: (panelId, jointId, slotId, edge) => {
+  snapIntoSlot: (panelId, jointId, slotId) => {
     const s = get();
-    pushHistory();
     const p = s.panels[panelId];
     const j = s.joints[jointId];
     if (!p || !j) return;
     const seat = seatInSlot(j, slotId, p.actual.length, p.position);
     if (!seat) return;
+    pushHistory();
     const seated = { ...p, position: seat.position, rotation: seat.rotation };
     set({
-      joints: claimSlots(s.joints, seated, edge),
+      joints: claimSlots(s.joints, seated),
       panels: { ...s.panels, [panelId]: seated },
       version: s.version + 1,
     });
@@ -768,8 +768,9 @@ export const useScene = create<SceneState>((set, get) => ({
   },
 
   clearAll: () => {
+    // историю НЕ обнуляем: очистка сцены — обычное действие, Ctrl+Z её отменяет
     pushHistory();
-    set({ panels: {}, joints: {}, jointsByEdge: {}, selection: null, drag: null, hovered: null, past: [], future: [], dirty: false, version: get().version + 1 });
+    set({ panels: {}, joints: {}, jointsByEdge: {}, selection: null, drag: null, hovered: null, dirty: false, version: get().version + 1 });
   },
 
   saveToFile: () => {
@@ -819,6 +820,26 @@ export const useScene = create<SceneState>((set, get) => ({
       if (c !== j) synced = { ...synced, [jid]: c };
     }
 
+    // ремонт записанного ребра: старые модели штамповали одно ребро во все пазы,
+    // захваченные панелью, — «Видимая часть» врала на глубину паза. Хост-пазы не
+    // трогаем (их ребро задано hostEdgeKey), null от хелпера — «замороженная»
+    // ручная посадка не на упоре — тоже оставляем как есть.
+    for (const [jid, j] of Object.entries(synced)) {
+      const hostSlotId = JOINT_DEFS[j.type].hostSlotId;
+      let slots: Joint['slots'] | null = null;
+      for (const ws of worldSlots(j)) {
+        const slot = j.slots[ws.def.id];
+        if (ws.def.id === hostSlotId || !slot?.occupiedBy) continue;
+        const g = panels[slot.occupiedBy.panelId];
+        if (!g) continue;
+        const edge = guestEdgeAt(g, ws.snapPoint);
+        if (edge === null || edge === slot.occupiedBy.edge) continue;
+        slots = slots ?? { ...j.slots };
+        slots[ws.def.id] = { ...slot, occupiedBy: { ...slot.occupiedBy, edge } };
+      }
+      if (slots) synced = { ...synced, [jid]: { ...j, slots } };
+    }
+
     const jbe: Record<string, string[]> = {};
     for (const j of Object.values(synced)) {
       jbe[j.hostEdgeKey] = [...(jbe[j.hostEdgeKey] ?? []), j.id];
@@ -855,7 +876,7 @@ function findFreeSlotInsert(
   joints: Record<string, Joint>,
   panels: Record<string, Panel>,
   p: Panel,
-): { jointId: string; slotId: string; position: V3; rotation: { x: number; y: number; z: number; w: number }; edge: 1 | 3 } | null {
+): { jointId: string; slotId: string; position: V3; rotation: { x: number; y: number; z: number; w: number } } | null {
   const existing = Object.values(panels).map((x) => panelAabb(x));
   for (const jid of Object.keys(joints).sort()) {
     const j = joints[jid];
@@ -870,7 +891,7 @@ function findFreeSlotInsert(
       if (!seat) continue;
       const cand = { ...p, position: seat.position, rotation: seat.rotation };
       if (existing.every((e) => !aabbOverlap(e, panelAabb(cand)))) {
-        return { jointId: jid, slotId: sd.id, position: seat.position, rotation: seat.rotation, edge: 3 };
+        return { jointId: jid, slotId: sd.id, position: seat.position, rotation: seat.rotation };
       }
     }
   }
@@ -880,12 +901,10 @@ function findFreeSlotInsert(
 /**
  * Одна панель садится сразу во все крепежи, чьи пазы она физически заняла
  * (на торце обычно стоит два крепежа) — иначе «свободные» пазы врут.
+ * Ребро в заявке — по геометрии упора (guestEdgeAt): разные крепежи держат одну
+ * панель за разные рёбра, единое ребро на все пазы врало бы «Видимой частью».
  */
-function claimSlots(
-  joints: Record<string, Joint>,
-  p: Panel,
-  edge: number,
-): Record<string, Joint> {
+function claimSlots(joints: Record<string, Joint>, p: Panel): Record<string, Joint> {
   const thk = panelAxes(p).thk;
   let out = joints;
   for (const [id, j] of Object.entries(joints)) {
@@ -894,6 +913,8 @@ function claimSlots(
       if (!slot || slot.occupiedBy) continue;
       if (!isParallel(ws.normal, thk)) continue;
       if (!panelContains(p, ws.snapPoint)) continue;
+      const edge = guestEdgeAt(p, ws.snapPoint);
+      if (edge === null) continue;
       if (out === joints) out = { ...joints };
       out[id] = {
         ...out[id],

@@ -2,6 +2,7 @@ from typing import Any, Dict, List
 import datetime
 import json
 import os
+import shutil
 import uuid
 
 from fastapi import FastAPI
@@ -17,7 +18,7 @@ app = FastAPI(title="Furniture Constructor API", version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["http://localhost:5173"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -26,20 +27,43 @@ LIBRARY_FILE = os.path.join(os.path.dirname(__file__), "..", "data", "library.js
 
 
 def _load_library() -> List[dict]:
+    """Загрузка библиотеки: основной файл, иначе бэкап, иначе пусто."""
     if not os.path.exists(LIBRARY_FILE):
         return []
     try:
         with open(LIBRARY_FILE, encoding="utf-8") as f:
             data = json.load(f)
             return data if isinstance(data, list) else []
-    except Exception:
+    except (json.JSONDecodeError, OSError):
+        # Основной файл повреждён, пытаемся восстановить из бэкапа
+        backup_file = LIBRARY_FILE + ".bak"
+        if os.path.exists(backup_file):
+            try:
+                with open(backup_file, encoding="utf-8") as f:
+                    data = json.load(f)
+                    return data if isinstance(data, list) else []
+            except Exception:
+                return []
         return []
 
 
 def _save_library(items: List[dict]) -> None:
+    """Сохранение библиотеки атомарно: tmp → бэкап → replace."""
     os.makedirs(os.path.dirname(LIBRARY_FILE), exist_ok=True)
-    with open(LIBRARY_FILE, "w", encoding="utf-8") as f:
+    tmp_file = LIBRARY_FILE + ".tmp"
+    # Записываем во временный файл с синхронизацией
+    with open(tmp_file, "w", encoding="utf-8") as f:
         json.dump(items, f, ensure_ascii=False, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
+    # Создаём бэкап исходного файла (если он существует)
+    if os.path.exists(LIBRARY_FILE):
+        try:
+            shutil.copy2(LIBRARY_FILE, LIBRARY_FILE + ".bak")
+        except Exception:
+            pass  # Ошибка бэкапа не должна валить сохранение
+    # Атомарная замена
+    os.replace(tmp_file, LIBRARY_FILE)
 
 
 class CutlistPanel(BaseModel):
@@ -52,13 +76,6 @@ class CutlistPanel(BaseModel):
 class CutlistRequest(BaseModel):
     sheet: Dict[str, float]
     panels: List[CutlistPanel]
-
-
-class QuoteRequest(BaseModel):
-    prices: Dict[str, float]
-    panels: List[CutlistPanel]
-    joints: Dict[str, int]
-    cuts: int = 0
 
 
 @app.post("/api/v1/cutlist")
@@ -85,39 +102,16 @@ def cutlist(req: CutlistRequest):
     }
 
 
-@app.post("/api/v1/quote")
-def quote(req: QuoteRequest):
-    area_cost = 0.0
-    unique = set()
-    for p in req.panels:
-        area_cost += (p.length * p.width / 1e6) * req.prices.get("perSqm", 1000)
-        unique.add((p.length, p.width))
-    joints_cost = (
-        req.joints.get("L", 0) * req.prices.get("jointL", 100)
-        + req.joints.get("T", 0) * req.prices.get("jointT", 150)
-        + req.joints.get("X", 0) * req.prices.get("jointX", 200)
-    )
-    cuts_cost = len(unique) * req.prices.get("perCut", 40)
-    total = area_cost + joints_cost + cuts_cost
-    return {
-        "total": round(total, 2),
-        "breakdown": {
-            "panels": round(area_cost, 2),
-            "joints": round(joints_cost, 2),
-            "cuts": round(cuts_cost, 2),
-        },
-    }
-
-
 class InstructionsRequest(BaseModel):
     panels: List[Dict[str, Any]]
     joints: List[Dict[str, Any]]
+    steps: List[Dict[str, Any]]  # шаги сборки (AssemblyStep), считает фронтенд — engine/assembly.ts
     frames: List[str] = None  # base64-JPEG: [0] титул, [i+1] шаг i (опционально)
 
 
 @app.post("/api/v1/instructions")
 def instructions(req: InstructionsRequest):
-    pdf = build_pdf(req.panels, req.joints, req.frames)
+    pdf = build_pdf(req.panels, req.joints, req.steps, req.frames)
     return Response(
         content=pdf,
         media_type="application/pdf",

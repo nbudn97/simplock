@@ -8,8 +8,9 @@ import { dist } from '../engine/math';
 import { JOINT_DEFS } from '../engine/constants';
 import type { Joint, Panel } from '../engine/types';
 
+// фикстура = снимок библиотеки; обновлять копированием осознанно, канонические тесты привязаны к моделям внутри
 const tvData = () => {
-  const path = ['../../apps/backend/data/library.json', '../../../apps/backend/data/library.json'].find(existsSync)!;
+  const path = ['src/__fixtures__/library.fixture.json', '__fixtures__/library.fixture.json'].find(existsSync)!;
   const lib = JSON.parse(readFileSync(path, 'utf-8')) as { name: string; panels: unknown[]; joints: unknown[] }[];
   const tv = lib.find((x) => x.name === 'TV2');
   if (!tv) throw new Error('TV2 item not found in library.json');
