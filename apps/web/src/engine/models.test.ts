@@ -8,7 +8,7 @@ import type { Panel, V3 } from './types';
 
 // --- минимальный парсер .glb (только POSITION + indices) ---
 function glbPoints(name: string): V3[] {
-  const path = ['models', '../../models', '../models'].map((d) => `${d}/${name}.glb`).find(existsSync)!;
+  const path = ['public/models', 'apps/web/public/models', '../public/models'].map((d) => `${d}/${name}.glb`).find(existsSync)!;
   const buf = readFileSync(path);
   const total = buf.readUInt32LE(8);
   let off = 12;

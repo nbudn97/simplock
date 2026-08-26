@@ -26,25 +26,35 @@ app.add_middleware(
 LIBRARY_FILE = os.path.join(os.path.dirname(__file__), "..", "data", "library.json")
 
 
-def _load_library() -> List[dict]:
-    """Загрузка библиотеки: основной файл, иначе бэкап, иначе пусто."""
-    if not os.path.exists(LIBRARY_FILE):
+def _seed_file() -> str:
+    """Стартовый набор изделий из git. Путь выводится из LIBRARY_FILE, а не задан константой,
+    чтобы тесты подменяли живую базу и seed одним monkeypatch."""
+    base, ext = os.path.splitext(LIBRARY_FILE)
+    return f"{base}.seed{ext}"
+
+
+def _read_json_list(path: str) -> List[dict]:
+    """Список из JSON-файла; отсутствующий или повреждённый файл — пустой список."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    except (json.JSONDecodeError, OSError):
         return []
+
+
+def _load_library() -> List[dict]:
+    """Загрузка библиотеки: живая база, иначе бэкап, иначе стартовый seed (в git лежит только seed)."""
+    if not os.path.exists(LIBRARY_FILE):
+        return _read_json_list(_seed_file())
     try:
         with open(LIBRARY_FILE, encoding="utf-8") as f:
             data = json.load(f)
             return data if isinstance(data, list) else []
     except (json.JSONDecodeError, OSError):
-        # Основной файл повреждён, пытаемся восстановить из бэкапа
+        # Основной файл повреждён: бэкап, иначе стартовый seed
         backup_file = LIBRARY_FILE + ".bak"
-        if os.path.exists(backup_file):
-            try:
-                with open(backup_file, encoding="utf-8") as f:
-                    data = json.load(f)
-                    return data if isinstance(data, list) else []
-            except Exception:
-                return []
-        return []
+        return _read_json_list(backup_file) if os.path.exists(backup_file) else _read_json_list(_seed_file())
 
 
 def _save_library(items: List[dict]) -> None:

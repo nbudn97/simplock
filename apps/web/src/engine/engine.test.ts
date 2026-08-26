@@ -33,7 +33,7 @@ function mount(type: JointType, host: Panel, edge: number, ctx = { joints: {}, j
 
 const slotOf = (j: Joint, id: string) => worldSlots(j).find((s) => s.def.id === id)!;
 
-describe('геометрия крепежей (models/*.glb + img/)', () => {
+describe('геометрия крепежей (public/models/*.glb + img/)', () => {
   it('все пазы идут вдоль ребра панели, крепеж занимает 25 мм ребра', () => {
     for (const def of Object.values(JOINT_DEFS)) {
       expect(def.footprintAlongRun).toBe(25);

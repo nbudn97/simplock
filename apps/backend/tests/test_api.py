@@ -1,3 +1,5 @@
+import json
+
 from app.packing import pack_cutlist
 from app.svg_out import svg_cutlist
 from app.pdf_out import _panel_corners_world, build_pdf
@@ -365,3 +367,19 @@ def test_cutlist_endpoint():
     assert body["totalSheets"] >= 1
     assert "<svg" in body["svg"]
     assert body["usage"] > 0
+
+
+def test_library_falls_back_to_seed(monkeypatch, tmp_path):
+    """Живой базы нет — отдаём стартовый seed из git (library.seed.json рядом с library.json)."""
+    monkeypatch.setattr(main_module, "LIBRARY_FILE", str(tmp_path / "library.json"))
+    (tmp_path / "library.seed.json").write_text(
+        json.dumps([_sample_item("Из seed")], ensure_ascii=False), encoding="utf-8"
+    )
+
+    items = TestClient(app).get("/api/v1/library").json()
+    assert [i["name"] for i in items] == ["Из seed"]
+
+    # первое сохранение создаёт живой файл, seed больше не при чём
+    TestClient(app).post("/api/v1/library", json=_sample_item("Своё"))
+    assert (tmp_path / "library.json").exists()
+    assert sorted(i["name"] for i in TestClient(app).get("/api/v1/library").json()) == ["Из seed", "Своё"]

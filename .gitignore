@@ -9,3 +9,10 @@ Thumbs.db
 *.tmp
 *.bak
 .pytest_cache/
+
+# живая база изделий: в git лежит только стартовый library.seed.json
+apps/backend/data/library.json
+
+# выгрузки приложения (скриншоты 📷, PDF-инструкции), осевшие в корне
+/*.png
+/*.pdf
