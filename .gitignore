@@ -8,3 +8,4 @@ Thumbs.db
 *.tsbuildinfo
 *.tmp
 *.bak
+.pytest_cache/

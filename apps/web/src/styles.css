@@ -466,6 +466,10 @@ body,
   line-height: 1;
   cursor: pointer;
   white-space: nowrap;
+  /* длинная подпись не должна вылезать за кнопку */
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: background 0.15s ease, opacity 0.15s ease, transform 0.05s ease;
 }
 

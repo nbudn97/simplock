@@ -84,8 +84,8 @@ export function Catalog() {
       <DebugTweaks />
 
       <div className="divider" />
-      <button className="btn full" onClick={loadDemo}>
-        Демо: полка + стенки (сборка стеллажа)
+      <button className="btn full" onClick={loadDemo} title="Полка + 2 стенки на L-крепежах, сверху T-крепежи — первый шаг сборки стеллажа">
+        Демо: полка + стенки
       </button>
       <button
         className="btn danger full"

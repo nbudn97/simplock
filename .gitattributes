@@ -1,0 +1,8 @@
+* text=auto
+
+*.png binary
+*.jpg binary
+*.pdf binary
+*.glb binary
+*.ai binary
+*.cdr binary
