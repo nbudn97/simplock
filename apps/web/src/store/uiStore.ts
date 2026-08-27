@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import * as THREE from 'three';
 import type { JointType } from '../engine/types';
+import type { Lang } from '../i18n';
 
 interface CutlistResponse {
   totalSheets: number;
@@ -49,6 +50,7 @@ const TWEAK_KEY = 'joint-tweaks-v3';
 const DIMS_KEY = 'dims-visible';
 const SLOTS_KEY = 'slots-visible';
 const THEME_KEY = 'ui-theme';
+const LANG_KEY = 'ui-lang';
 
 export type Theme = 'light' | 'dark';
 
@@ -57,6 +59,14 @@ function loadTheme(): Theme {
     return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
   } catch {
     return 'light';
+  }
+}
+
+function loadLang(): Lang {
+  try {
+    return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'ru';
+  } catch {
+    return 'ru';
   }
 }
 
@@ -91,11 +101,24 @@ function loadTweaks(): Record<JointType, JointTweak> {
   }
 }
 
+interface CutlistPayload {
+  sheet: Record<string, number>;
+  panels: { id: string; length: number; width: number; qty: number }[];
+}
+
+export interface PerfResult {
+  panels: number;
+  seconds: number;
+  avgFps: number;
+  minFps: number;
+}
+
 interface UiState {
   placeMode: 'L' | 'T' | 'X' | null;
   cutlistOpen: boolean;
   cutlistData: CutlistResponse | null;
   cutlistLoading: boolean;
+  cutlistPayload: CutlistPayload | null;
   instructionsOpen: boolean;
   instructionsText: string[];
   instructionsLoading: boolean;
@@ -105,6 +128,8 @@ interface UiState {
   dimsVisible: boolean;
   theme: Theme;
   setTheme: (t: Theme) => void;
+  lang: Lang;
+  setLang: (l: Lang) => void;
   slotsVisible: boolean;
   explode: number;
   setExplode: (v: number) => void;
@@ -120,6 +145,7 @@ interface UiState {
   setCutlistOpen: (b: boolean) => void;
   setCutlistData: (d: CutlistResponse | null) => void;
   setCutlistLoading: (b: boolean) => void;
+  setCutlistPayload: (p: CutlistPayload | null) => void;
   setInstructionsOpen: (b: boolean) => void;
   setInstructionsText: (t: string[]) => void;
   setInstructionsLoading: (b: boolean) => void;
@@ -148,6 +174,7 @@ export const useUi = create<UiState>((set, get) => ({
   cutlistOpen: false,
   cutlistData: null,
   cutlistLoading: false,
+  cutlistPayload: null,
   instructionsOpen: false,
   instructionsText: [],
   instructionsLoading: false,
@@ -156,6 +183,7 @@ export const useUi = create<UiState>((set, get) => ({
   confirm: null,
   dimsVisible: loadDimsVisible(),
   theme: loadTheme(),
+  lang: loadLang(),
   slotsVisible: loadSlotsVisible(),
   explode: 0,
   shortcutsOpen: false,
@@ -172,6 +200,7 @@ export const useUi = create<UiState>((set, get) => ({
   setCutlistOpen: (b) => set({ cutlistOpen: b }),
   setCutlistData: (d) => set({ cutlistData: d }),
   setCutlistLoading: (b) => set({ cutlistLoading: b }),
+  setCutlistPayload: (p) => set({ cutlistPayload: p }),
   setInstructionsOpen: (b) => set({ instructionsOpen: b }),
   setInstructionsText: (t) => set({ instructionsText: t }),
   setInstructionsLoading: (b) => set({ instructionsLoading: b }),
@@ -226,6 +255,20 @@ export const useUi = create<UiState>((set, get) => ({
     }
   },
 
+  setLang: (l) => {
+    set({ lang: l });
+    document.documentElement.lang = l;
+    document.title =
+      l === 'en'
+        ? 'SIMPLOCK - modular furniture constructor'
+        : 'SIMPLOCK - 3D-конструктор модульной мебели';
+    try {
+      localStorage.setItem(LANG_KEY, l);
+    } catch {
+      // ignore
+    }
+  },
+
   setDimsVisible: (b) => {
     set({ dimsVisible: b });
     try {
@@ -265,5 +308,9 @@ export const useUi = create<UiState>((set, get) => ({
   setProductMode: (b) => set({ productMode: b }),
 }));
 
-// тема применяется до первого рендера — без вспышки светлой темы
-document.documentElement.dataset.theme = loadTheme();
+// тема применяется до первого рендера — без вспышки светлой темы;
+// guard: uiStore может импортироваться из node-окружения (i18n → vitest)
+if (typeof document !== 'undefined') {
+  document.documentElement.dataset.theme = loadTheme();
+  document.documentElement.lang = loadLang();
+}

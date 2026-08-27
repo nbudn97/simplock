@@ -1,5 +1,6 @@
 import { useUi } from '../store/uiStore';
 import type { JointType } from '../engine/types';
+import { useT } from '../i18n';
 
 const TYPES: JointType[] = ['L', 'T', 'X'];
 
@@ -10,11 +11,12 @@ export function DebugTweaks() {
   const setJointTweak = useUi((s) => s.setJointTweak);
   const rotateJointTweak = useUi((s) => s.rotateJointTweak);
   const resetJointTweak = useUi((s) => s.resetJointTweak);
+  const t = useT();
 
   if (!tweaksOpen) {
     return (
       <button className="btn full" onClick={() => setTweaksOpen(true)}>
-        Настройка крепежей
+        {t('tweak.open')}
       </button>
     );
   }
@@ -22,22 +24,19 @@ export function DebugTweaks() {
   return (
     <div className="panel">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h3 style={{ margin: 0 }}>Настройка крепежей</h3>
+        <h3 style={{ margin: 0 }}>{t('tweak.open')}</h3>
         <button className="btn small" onClick={() => setTweaksOpen(false)}>
-          Скрыть
+          {t('tweak.hide')}
         </button>
       </div>
-      <p className="hint">
-        Крутите крепеж кнопками ±90°, двигайте смещение, пока панель не войдёт в паз. Результат
-        сохраняется в браузере.
-      </p>
-      {TYPES.map((t) => {
-        const tw = tweak[t];
+      <p className="hint">{t('tweak.hint')}</p>
+      {TYPES.map((type) => {
+        const tw = tweak[type];
         const rotBtn = (axis: 'X' | 'Y' | 'Z', sign: 1 | -1, label: string) => (
           <button
             className="btn small"
             style={{ flex: 1, padding: '3px 4px', fontSize: 11 }}
-            onClick={() => rotateJointTweak(t, axis, sign)}
+            onClick={() => rotateJointTweak(type, axis, sign)}
           >
             {label}
           </button>
@@ -51,15 +50,15 @@ export function DebugTweaks() {
               max={100}
               step={1}
               value={tw[field]}
-              onChange={(e) => setJointTweak(t, { [field]: +e.target.value })}
+              onChange={(e) => setJointTweak(type, { [field]: +e.target.value })}
               style={{ flex: 1 }}
             />
-            <span style={{ width: 38, fontSize: 11, textAlign: 'right' }}>{tw[field]} мм</span>
+            <span style={{ width: 38, fontSize: 11, textAlign: 'right' }}>{t('tweak.mm', { v: tw[field] })}</span>
           </div>
         );
         return (
-          <div key={t} style={{ borderTop: '1px solid var(--border)', paddingTop: 8, marginTop: 8 }}>
-            <div style={{ fontWeight: 700, fontSize: 13 }}>{t}-крепеж</div>
+          <div key={type} style={{ borderTop: '1px solid var(--border)', paddingTop: 8, marginTop: 8 }}>
+            <div style={{ fontWeight: 700, fontSize: 13 }}>{t('tweak.joint', { type })}</div>
             <div style={{ display: 'flex', gap: 3, margin: '4px 0' }}>
               {rotBtn('X', 1, 'X+90')}
               {rotBtn('X', -1, 'X-90')}
@@ -75,8 +74,8 @@ export function DebugTweaks() {
               <span style={{ fontSize: 10, color: 'var(--muted-2)' }}>
                 r=({tw.rx}°,{tw.ry}°,{tw.rz}°) o=({tw.ox},{tw.oy},{tw.oz})
               </span>
-              <button className="btn small" onClick={() => resetJointTweak(t)}>
-                Сброс
+              <button className="btn small" onClick={() => resetJointTweak(type)}>
+                {t('tweak.reset')}
               </button>
             </div>
           </div>

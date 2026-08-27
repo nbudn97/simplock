@@ -2,6 +2,7 @@ import { useScene } from '../store/sceneStore';
 import { useUi } from '../store/uiStore';
 import { panelHidden, visibleDims } from '../engine/dimensions';
 import { JOINT_DEFS } from '../engine/constants';
+import { useT } from '../i18n';
 
 export function Inspector() {
   const selection = useScene((s) => s.selection);
@@ -16,16 +17,14 @@ export function Inspector() {
   const flipJoint = useScene((s) => s.flipJoint);
   const askConfirm = useUi((s) => s.askConfirm);
   const productMode = useUi((s) => s.productMode);
+  const t = useT();
 
   if (!selection) {
     return (
       <div className="panel">
-        <h3>Инспектор</h3>
-        <p className="hint">Кликните по панели или крепежу в сцене, чтобы увидеть параметры.</p>
-        <p className="hint">
-          Перетаскивайте панель к торцу другой панели: перпендикулярно — встанет L-крепеж, в одну
-          линию — T-крепеж. Второй крепеж на тот же торец смещается на 25 мм (Cube Rule).
-        </p>
+        <h3>{t('insp.title')}</h3>
+        <p className="hint">{t('insp.hintSelect')}</p>
+        <p className="hint">{t('insp.hintDrag')}</p>
       </div>
     );
   }
@@ -37,9 +36,9 @@ export function Inspector() {
     const vis = visibleDims(p, h);
     return (
       <div className="panel">
-        <h3>Панель {p.id}</h3>
+        <h3>{t('insp.panel', { id: p.id })}</h3>
         <div className="field">
-          <label>Длина (факт.), мм</label>
+          <label>{t('insp.length')}</label>
           <input
             type="number"
             value={Math.round(p.actual.length)}
@@ -48,7 +47,7 @@ export function Inspector() {
           />
         </div>
         <div className="field">
-          <label>Ширина (факт.), мм</label>
+          <label>{t('insp.width')}</label>
           <input
             type="number"
             value={Math.round(p.actual.width)}
@@ -57,12 +56,12 @@ export function Inspector() {
           />
         </div>
         <div className="hint hint-box">
-          Видимая часть: {Math.round(vis.length)} × {Math.round(vis.width)} мм
+          {t('insp.visible', { w: Math.round(vis.length), h: Math.round(vis.width) })}
           <br />
-          Скрыто в пазах: {h.end0 + h.end1} мм по длине, {h.side0 + h.side1} мм по ширине
+          {t('insp.hidden', { end: h.end0 + h.end1, side: h.side0 + h.side1 })}
         </div>
         <div className="field">
-          <label>Поворот{productMode ? ' изделия' : ''}</label>
+          <label>{productMode ? t('insp.rotateProduct') : t('insp.rotate')}</label>
           <div className="btn-row">
             <button className="btn small" onClick={() => (productMode ? rotateProduct('X') : rotatePanel(p.id, 'X'))}>
               X 90°
@@ -74,22 +73,22 @@ export function Inspector() {
               Z 90°
             </button>
           </div>
-          <div className="hint">{productMode ? 'Вращается всё изделие целиком.' : 'Поворот снимает крепежи этой панели — примагнитьте заново.'}</div>
+          <div className="hint">{productMode ? t('insp.rotateProductHint') : t('insp.rotateHint')}</div>
         </div>
         <button className="btn full" onClick={() => duplicatePanel(p.id)} title="Ctrl+D">
-          Дублировать панель
+          {t('insp.duplicate')}
         </button>
         <button
           className="btn danger full"
           onClick={() =>
             askConfirm(
-              'Удаление',
-              `Удалить панель ${p.id}? Крепежи, привязанные к ней, будут удалены. Действие можно отменить (Ctrl+Z).`,
+              t('insp.deleteTitle'),
+              t('insp.deleteText', { id: p.id }),
               () => removePanel(p.id),
             )
           }
         >
-          Удалить панель
+          {t('insp.delete')}
         </button>
       </div>
     );
@@ -108,11 +107,9 @@ export function Inspector() {
     : 1;
   return (
     <div className="panel">
-      <h3>
-        Крепеж {j.id} ({j.type}, {j.plane})
-      </h3>
+      <h3>{t('insp.joint', { id: j.id, type: j.type, plane: j.plane })}</h3>
       <div className="hint">
-        На ребре: {j.hostEdgeKey} ({Math.round((j.edgeT / edgeLen) * 100)}%)
+        {t('insp.onEdge', { edge: j.hostEdgeKey, pct: Math.round((j.edgeT / edgeLen) * 100) })}
       </div>
       <table className="slots">
         <tbody>
@@ -120,27 +117,30 @@ export function Inspector() {
             const occ = j.slots[sd.id].occupiedBy;
             return (
               <tr key={sd.id}>
-                <td>Паз {sd.id}</td>
-                <td>{occ ? `→ ${occ.panelId} (ребро e${occ.edge})` : 'свободен'}</td>
+                <td>{t('insp.slot', { id: sd.id })}</td>
+                <td>
+                  {occ
+                    ? t('insp.slotGuest', { panelId: occ.panelId, edge: occ.edge })
+                    : t('insp.slotFree')}
+                </td>
               </tr>
             );
           })}
         </tbody>
       </table>
       <button className="btn full" onClick={() => flipJoint(j.id)} title="F">
-        Развернуть крепёж (зеркально)
+        {t('insp.flip')}
       </button>
       <div className="hint" style={{ marginTop: 6 }}>
-        Разворачивает свободные пазы в другую сторону (например, стенка встанет под полкой).
-        Работает, пока пазы свободны — сначала отсоедините панели.
+        {t('insp.flipHint')}
       </div>
       <button
         className="btn danger full"
         onClick={() =>
-          askConfirm('Удаление', `Удалить крепеж ${j.id} (${j.type})? Действие можно отменить (Ctrl+Z).`, () => removeJoint(j.id))
+          askConfirm(t('insp.deleteTitle'), t('insp.deleteJointText', { id: j.id, type: j.type }), () => removeJoint(j.id))
         }
       >
-        Удалить крепеж
+        {t('insp.deleteJoint')}
       </button>
     </div>
   );

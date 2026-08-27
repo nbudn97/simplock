@@ -1,7 +1,9 @@
 import { useUi } from '../store/uiStore';
+import { getLang, useT } from '../i18n';
 
 export function ConfirmModal() {
   const ui = useUi();
+  const t = useT();
   if (!ui.confirm) return null;
   const { title, text, confirmLabel, onConfirm } = ui.confirm;
   return (
@@ -10,13 +12,13 @@ export function ConfirmModal() {
         <div className="modal-head">
           <h3>{title}</h3>
           <button className="btn small" onClick={() => ui.closeConfirm()}>
-            Отмена
+            {t('modal.cancel')}
           </button>
         </div>
         <p className="hint" style={{ fontSize: 13.5, margin: '4px 0 14px' }}>{text}</p>
         <div className="modal-actions">
           <button className="btn" onClick={() => ui.closeConfirm()}>
-            Отмена
+            {t('modal.cancel')}
           </button>
           <button
             className="btn danger"
@@ -35,30 +37,58 @@ export function ConfirmModal() {
 
 export function CutlistModal() {
   const ui = useUi();
+  const t = useT();
   if (!ui.cutlistOpen) return null;
+
+  const downloadDxf = async () => {
+    if (!ui.cutlistPayload) return;
+    try {
+      const res = await fetch('/api/v1/cutlist?format=dxf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...ui.cutlistPayload, lang: getLang() }),
+      });
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'simplock-cutlist.dxf';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      console.error('DXF:', e);
+    }
+  };
 
   return (
     <div className="modal-backdrop" onClick={() => ui.setCutlistOpen(false)}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <h3>Карта кроя (лист 2800×2070)</h3>
+          <h3>{t('cutlist.title')}</h3>
           <button className="btn small" onClick={() => ui.setCutlistOpen(false)}>
-            Закрыть
+            {t('modal.close')}
           </button>
         </div>
         {ui.cutlistLoading && (
           <div className="loading-row">
-            <span className="spinner" /> Считаем раскладку…
+            <span className="spinner" /> {t('cutlist.loading')}
           </div>
         )}
         {ui.cutlistData?.error && <p className="error">{ui.cutlistData.error}</p>}
         {ui.cutlistData && !ui.cutlistData.error && (
           <>
             <p className="hint">
-              Листов: {ui.cutlistData.totalSheets}, заполнение:{' '}
-              {Math.round(ui.cutlistData.usage * 100)}%, отходы:{' '}
-              {Math.round(ui.cutlistData.waste * 100)}%
+              {t('cutlist.summary', {
+                sheets: ui.cutlistData.totalSheets,
+                usage: Math.round(ui.cutlistData.usage * 100),
+                waste: Math.round(ui.cutlistData.waste * 100),
+              })}
             </p>
+            <div className="modal-actions">
+              <button className="btn primary" onClick={downloadDxf}>
+                {t('cutlist.dxf')}
+              </button>
+            </div>
             <div
               className="svg-wrap"
               dangerouslySetInnerHTML={{ __html: ui.cutlistData.svg }}
@@ -72,25 +102,26 @@ export function CutlistModal() {
 
 export function InstructionsModal() {
   const ui = useUi();
+  const t = useT();
   if (!ui.instructionsOpen) return null;
 
   return (
     <div className="modal-backdrop" onClick={() => ui.setInstructionsOpen(false)}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <h3>Инструкция по сборке</h3>
+          <h3>{t('instructions.title')}</h3>
           <button className="btn small" onClick={() => ui.setInstructionsOpen(false)}>
-            Закрыть
+            {t('modal.close')}
           </button>
         </div>
         {ui.instructionsLoading && (
           <div className="loading-row">
-            <span className="spinner" /> Формируем PDF…
+            <span className="spinner" /> {t('instructions.loading')}
           </div>
         )}
         <ol className="steps">
-          {ui.instructionsText.map((t, i) => (
-            <li key={i}>{t}</li>
+          {ui.instructionsText.map((txt, i) => (
+            <li key={i}>{txt}</li>
           ))}
         </ol>
       </div>
@@ -109,25 +140,42 @@ const SHORTCUTS: [string, string][] = [
   ['Ctrl+Z', 'отменить'],
   ['Ctrl+Shift+Z / Ctrl+Y', 'повторить'],
   ['Esc', 'отменить перетаскивание, выйти из режима установки крепежа'],
-  ['Изо / Сверху / Спереди / Всё', 'пресеты камеры над сценой'],
+  ['Изо / Сверху / Спереди / Сбоку', 'пресеты камеры над сценой'],
   ['? или F1', 'эта шпаргалка'],
+];
+
+const SHORTCUTS_EN: [string, string][] = [
+  ['Click a panel / fastener', 'select the object (orange highlight)'],
+  ['Drag', 'move; to an edge — magnet and place a fastener'],
+  ['Del / Backspace', 'delete the selection (with confirmation)'],
+  ['R', 'rotate the panel 90° around Z (in product mode — the whole product)'],
+  ['F', 'flip the selected fastener'],
+  ['Ctrl+D', 'duplicate the selected panel'],
+  ['Ctrl+Z', 'undo'],
+  ['Ctrl+Shift+Z / Ctrl+Y', 'redo'],
+  ['Esc', 'cancel the drag, exit the fastener placement mode'],
+  ['Iso / Top / Front / Side', 'camera presets above the scene'],
+  ['? or F1', 'this cheat sheet'],
 ];
 
 export function ShortcutsModal() {
   const ui = useUi();
+  const t = useT();
+  const lang = useUi((s) => s.lang);
   if (!ui.shortcutsOpen) return null;
+  const list = lang === 'en' ? SHORTCUTS_EN : SHORTCUTS;
   return (
     <div className="modal-backdrop" onClick={() => ui.setShortcutsOpen(false)}>
       <div className="modal shortcuts-modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <h3>Горячие клавиши</h3>
+          <h3>{t('shortcuts.title')}</h3>
           <button className="btn small" onClick={() => ui.setShortcutsOpen(false)}>
-            Закрыть
+            {t('modal.close')}
           </button>
         </div>
         <table className="shortcuts-table">
           <tbody>
-            {SHORTCUTS.map(([k, v]) => (
+            {list.map(([k, v]) => (
               <tr key={k}>
                 <td className="key-cell">{k}</td>
                 <td>{v}</td>
@@ -136,7 +184,7 @@ export function ShortcutsModal() {
           </tbody>
         </table>
         <p className="hint" style={{ marginTop: 10 }}>
-          Клавиши не срабатывают при вводе в полях инспектора.
+          {t('shortcuts.hint')}
         </p>
       </div>
     </div>

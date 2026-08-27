@@ -5,6 +5,7 @@ import { qID, quatFromAxisAngle, quatMul, v3, mulS, add, sub, dot, lerp, clamp, 
 import { sameOrientation, panelAxes, panelEdges, panelContains } from '../engine/panelGeometry';
 import { findSnap, mountJointOnEdge, jointWorldPosition, projectJointToEdge, seatInSlot, slotGuestExtent, isSeatedIn, basisForHost, currentFlip, claimExistingPanels, guestEdgeAt, jointGripPoint, rotateLocal } from '../engine/snapping';
 import { makeJoint, worldSlots } from '../engine/joints';
+import { t, tr } from '../i18n';
 
 export interface SceneSnapshot {
   panels: Record<string, Panel>;
@@ -134,7 +135,7 @@ export const useScene = create<SceneState>((set, get) => ({
       future: [...s.future, cur].slice(-HISTORY_LIMIT),
       selection: null,
       drag: null,
-      message: 'Отменено',
+      message: t('msg.undone'),
       version: s.version + 1,
       dirty: true,
     });
@@ -151,7 +152,7 @@ export const useScene = create<SceneState>((set, get) => ({
       past: [...s.past, cur].slice(-HISTORY_LIMIT),
       selection: null,
       drag: null,
-      message: 'Повторено',
+      message: t('msg.redone'),
       version: s.version + 1,
       dirty: true,
     });
@@ -170,7 +171,7 @@ export const useScene = create<SceneState>((set, get) => ({
     const hostSlot = def.slots.find((x) => x.id === def.hostSlotId)!;
     for (const sl of Object.values(j.slots)) {
       if (sl.id !== def.hostSlotId && sl.occupiedBy) {
-        set({ message: 'Сначала отсоедините панели из пазов — крепеж разворачивается только пустым' });
+        set({ message: t('msg.flipOccupied') });
         return;
       }
     }
@@ -192,14 +193,14 @@ export const useScene = create<SceneState>((set, get) => ({
     set({
       joints: { ...s.joints, [id]: flipped },
       version: s.version + 1,
-      message: 'Крепеж развернут зеркально',
+      message: t('msg.flipDone'),
     });
   },
 
   addPanel: (length, width, position, rotation) => {
     const s = get();
     if (Object.keys(s.panels).length >= PANEL_CAP) {
-      set({ message: `Лимит панелей (${PANEL_CAP}) достигнут — панель не добавлена` });
+      set({ message: t('msg.panelCapAdd', { n: PANEL_CAP }) });
       return '';
     }
     pushHistory();
@@ -216,7 +217,7 @@ export const useScene = create<SceneState>((set, get) => ({
         panels: { ...st.panels, [id]: p },
         joints,
         version: st.version + 1,
-        message: `Новая панель вставлена в свободный паз ${insert.slotId} крепежа ${insert.jointId}`,
+        message: t('msg.insertedSlot', { slot: insert.slotId, joint: insert.jointId }),
       }));
       return id;
     }
@@ -228,7 +229,7 @@ export const useScene = create<SceneState>((set, get) => ({
     set((st) => ({
       panels: { ...st.panels, [id]: p },
       version: st.version + 1,
-      message: 'Новых панелей нет — панель размещена рядом с предыдущими',
+      message: t('msg.placedNear'),
     }));
     return id;
   },
@@ -238,7 +239,7 @@ export const useScene = create<SceneState>((set, get) => ({
     const src = s.panels[id];
     if (!src) return null;
     if (Object.keys(s.panels).length >= PANEL_CAP) {
-      set({ message: `Лимит панелей (${PANEL_CAP}) — копия не создана` });
+      set({ message: t('msg.panelCapDup', { n: PANEL_CAP }) });
       return null;
     }
     pushHistory();
@@ -262,7 +263,7 @@ export const useScene = create<SceneState>((set, get) => ({
       const cand = { ...p, position: pos };
       if (others.every((e) => !aabbOverlap(e, panelAabb(cand)))) {
         p.position = pos;
-        finish(`Создана копия ${id} — панель размещена рядом`);
+        finish(t('msg.copyNear', { id }));
         return newId;
       }
     }
@@ -270,7 +271,7 @@ export const useScene = create<SceneState>((set, get) => ({
     // сетка спавна как у «+ Добавить панель»
     const count = Object.keys(s.panels).length;
     p.position = v3(((count % 6) - 2.5) * 140, PANEL_THICKNESS / 2, Math.floor(count / 6) * 170);
-    finish(`Создана копия ${id}`);
+    finish(t('msg.copyDone', { id }));
     return newId;
   },
 
@@ -362,7 +363,7 @@ export const useScene = create<SceneState>((set, get) => ({
       joints,
       jointsByEdge,
       version: s.version + 1,
-      message: jointsToRemove.size ? 'Панель повернута. Крепежи, привязанные к ней, сняты — примагнитьте панели заново.' : 'Панель повернута.',
+      message: jointsToRemove.size ? t('msg.panelRotatedJoints') : t('msg.panelRotated'),
     });
   },
 
@@ -457,8 +458,8 @@ export const useScene = create<SceneState>((set, get) => ({
       version: s.version + 1,
       message:
         count > 1
-          ? `Изменены размеры ${count} панелей (ориентация + соединения), крепежи и панели пересчитаны`
-          : 'Панель изменена',
+          ? t('msg.panelsResized', { n: count })
+          : t('msg.panelResized'),
     });
   },
 
@@ -571,7 +572,7 @@ export const useScene = create<SceneState>((set, get) => ({
       const r = resyncJoints(joints, panels, pid);
       if (r) joints = r;
     }
-    set({ panels, joints, version: s.version + 1, message: `Изделие повернуто на 90° вокруг ${axis}` });
+    set({ panels, joints, version: s.version + 1, message: t('msg.productRotated', { axis }) });
   },
 
   moveJoint: (id, position) => {
@@ -608,7 +609,7 @@ export const useScene = create<SceneState>((set, get) => ({
     if (!p) return;
 
     if (candidate.error) {
-      set({ message: candidate.error, drag: null });
+      set({ message: tr(candidate.error), drag: null });
       return;
     }
     const seated = { ...p, position: candidate.guestPosition };
@@ -662,7 +663,7 @@ export const useScene = create<SceneState>((set, get) => ({
     const host = s.panels[hostPanelId];
     if (!host) return null;
     if (Object.keys(s.joints).length >= JOINT_CAP) {
-      set({ message: `Лимит крепежей (${JOINT_CAP}) — больше не отрисовываются в сцене` });
+      set({ message: t('msg.jointCap', { n: JOINT_CAP }) });
       return null;
     }
     // умная сторона свободных пазов: не упираться в панели, смотреть на зрителя, иначе — вверх
@@ -671,7 +672,7 @@ export const useScene = create<SceneState>((set, get) => ({
       jointsByEdge: s.jointsByEdge,
     }, point, { viewFrom, panels: Object.values(s.panels) });
     if ('error' in res) {
-      set({ message: res.error });
+      set({ message: tr(res.error) });
       return null;
     }
     // точка отката — только когда установка реально состоится
@@ -700,7 +701,7 @@ export const useScene = create<SceneState>((set, get) => ({
       },
       version: s.version + 1,
       ...(m.flipReason === 'blocked'
-        ? { message: 'Крепеж развернут зеркально — с обычной стороны мешают существующие панели (F — развернуть обратно)' }
+        ? { message: t('msg.flipBlocked') }
         : {}),
     });
     return joint.id;
@@ -761,8 +762,7 @@ export const useScene = create<SceneState>((set, get) => ({
         selection: null,
         version: get().version + 1,
         dirty: true,
-        message:
-          'Демо: полка + 2 стенки на L-крепежах, сверху T-крепежи центральным пазом внутрь — жмите «+ Добавить панель».',
+        message: t('msg.demo'),
       };
     });
   },
@@ -789,7 +789,7 @@ export const useScene = create<SceneState>((set, get) => ({
     a.download = 'mebel-project.json';
     a.click();
     URL.revokeObjectURL(url);
-    set({ dirty: false, message: 'Проект сохранён в файл' });
+    set({ dirty: false, message: t('msg.savedFile') });
   },
 
   loadFromFile: (data) => {

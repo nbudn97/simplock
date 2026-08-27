@@ -40,8 +40,9 @@ describe('cameraCommands', () => {
     const iso = cameraPose({ kind: 'preset', view: 'iso' }, panels, 45, 1.6);
     const top = cameraPose({ kind: 'preset', view: 'top' }, panels, 45, 1.6);
     const front = cameraPose({ kind: 'preset', view: 'front' }, panels, 45, 1.6);
+    const side = cameraPose({ kind: 'preset', view: 'side' }, panels, 45, 1.6);
 
-    for (const pose of [iso, top, front]) {
+    for (const pose of [iso, top, front, side]) {
       expect(pose.target.y).toBeGreaterThan(0); // центр рамки над полом
       expect(pose.position.distanceTo(pose.target)).toBeGreaterThan(100);
     }
@@ -52,6 +53,11 @@ describe('cameraCommands', () => {
     const dirIso = iso.position.clone().sub(iso.target).normalize();
     const dirTop = top.position.clone().sub(top.target).normalize();
     expect(dirIso.dot(dirTop)).toBeLessThan(0.99);
+    // сбоку — взгляд вдоль X (перпендикулярно фронтальной оси Z)
+    const dirFront = front.position.clone().sub(front.target).normalize();
+    const dirSide = side.position.clone().sub(side.target).normalize();
+    expect(Math.abs(dirSide.x)).toBeGreaterThan(0.9);
+    expect(Math.abs(dirFront.dot(dirSide))).toBeLessThan(0.3);
   });
 
   it('узкий экран увеличивает дистанцию (учёт горизонтального FOV)', () => {

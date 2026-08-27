@@ -16,6 +16,7 @@ import { isDragging } from './dragController';
 import { AxisGizmo, isGizmoDragging } from './AxisGizmo';
 import { useScene } from '../store/sceneStore';
 import { useUi } from '../store/uiStore';
+import { useT } from '../i18n';
 
 const VIEWPORT_COLORS = {
   light: { bg: '#f4f3f8', cell: '#e2dfec', section: '#b9b3cf' },
@@ -87,6 +88,7 @@ export function Viewport() {
   const theme = useUi((s) => s.theme);
   const vpColors = VIEWPORT_COLORS[theme];
   const empty = Object.keys(panels).length === 0 && Object.keys(joints).length === 0;
+  const t = useT();
 
   // карточка состава наведённого крепежа: какие пазы заняты, какие свободны
   const hoverJoint = hovered && joints[hovered] ? joints[hovered] : null;
@@ -94,7 +96,7 @@ export function Viewport() {
     if (!hoverJoint) return null;
     const parts: string[] = [];
     for (const [sid, sl] of Object.entries(hoverJoint.slots)) {
-      parts.push(sl.occupiedBy ? `${sid}→${sl.occupiedBy.panelId}` : `${sid} свободен`);
+      parts.push(sl.occupiedBy ? `${sid}→${sl.occupiedBy.panelId}` : `${sid} ${t('vp.jointFree')}`);
     }
     return `${hoverJoint.type} ${hoverJoint.id} · ${parts.join(' · ')}`;
   })();
@@ -151,7 +153,7 @@ export function Viewport() {
       {jointTip && <div className="joint-tip">{jointTip}</div>}
       <div className="view-tools">
         <div className="tool-row">
-          <span className="tool-label">Взрыв:</span>
+          <span className="tool-label">{t('vp.explode')}</span>
           <input
             type="range"
             min={0}
@@ -161,17 +163,15 @@ export function Viewport() {
             style={{ width: 140 }}
           />
           {explode > 0 && (
-            <button className="btn small icon" onClick={() => setExplode(0)} title="Сбросить взрыв">✕</button>
+            <button className="btn small icon" onClick={() => setExplode(0)} title={t('vp.explodeReset')}>✕</button>
           )}
         </div>
       </div>
       {empty && (
         <div className="empty-hint">
           <div className="empty-card">
-            <h3>Сцена пуста</h3>
-            <p className="hint">
-              Начните с готового примера, добавьте первую панель или откройте библиотеку изделий.
-            </p>
+            <h3>{t('vp.empty')}</h3>
+            <p className="hint">{t('vp.emptyHint')}</p>
             <div className="empty-actions">
               <button
                 className="btn primary"
@@ -179,39 +179,39 @@ export function Viewport() {
                   useScene.getState().loadDemo();
                 }}
               >
-                Демо: полка + стенки (сборка стеллажа)
+                {t('vp.demoBtn')}
               </button>
               <button className="btn" onClick={() => useScene.getState().addPanel(500, 400)}>
-                + Добавить панель
+                {t('cat.addPanel')}
               </button>
               <button className="btn" onClick={() => useUi.getState().setLibraryOpen(true)}>
-                Библиотека
+                {t('toolbar.library')}
               </button>
             </div>
           </div>
         </div>
       )}
       <div className="cam-buttons">
-        <button className="btn small" onClick={() => requestCamera({ kind: 'preset', view: 'iso' })} title="Изометрия">
-          Изо
+        <button className="btn small" onClick={() => requestCamera({ kind: 'preset', view: 'iso' })} title={t('vp.iso')}>
+          {t('vp.isoBtn')}
         </button>
-        <button className="btn small" onClick={() => requestCamera({ kind: 'preset', view: 'top' })} title="Вид сверху">
-          Сверху
+        <button className="btn small" onClick={() => requestCamera({ kind: 'preset', view: 'top' })} title={t('vp.top')}>
+          {t('vp.topBtn')}
         </button>
-        <button className="btn small" onClick={() => requestCamera({ kind: 'preset', view: 'front' })} title="Вид спереди">
-          Спереди
+        <button className="btn small" onClick={() => requestCamera({ kind: 'preset', view: 'front' })} title={t('vp.front')}>
+          {t('vp.frontBtn')}
         </button>
-        <button className="btn small" onClick={() => requestCamera({ kind: 'fit' })} title="Показать всё изделие">
-          Всё
+        <button className="btn small" onClick={() => requestCamera({ kind: 'preset', view: 'side' })} title={t('vp.side')}>
+          {t('vp.sideBtn')}
         </button>
       </div>
       <div className={placeMode ? 'viewport-banner active' : 'viewport-banner'}>
         {placeMode
-          ? `Кликните по ребру панели, чтобы поставить ${placeMode}-крепеж (Esc — отмена)`
+          ? t('vp.bannerPlace', { type: placeMode })
           : productMode
-            ? 'Режим изделия: перетаскивание двигает всё изделие целиком, R — повернуть на 90°. '
-            : 'Перетаскивайте панель к торцу другой панели — крепеж поставится автоматически. ' +
-              (selection ? 'Выбран объект: Del — удалить, R — повернуть.' : 'Клик по панели — выбрать.')}
+            ? t('vp.bannerProduct')
+            : t('vp.bannerDefault') +
+              (selection ? t('vp.bannerSelected') : t('vp.bannerNoSelection'))}
       </div>
     </div>
   );

@@ -1,15 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { useScene } from '../store/sceneStore';
 import { useUi } from '../store/uiStore';
+import { useT } from '../i18n';
 import { WarningsPanel } from './WarningsPanel';
 import { Inspector } from './Inspector';
 import { SceneTree } from './SceneTree';
 import { CostPanel } from './CostPanel';
 
 const TABS = [
-  { key: 'object', label: 'Объект' },
-  { key: 'scene', label: 'Сцена' },
-  { key: 'cost', label: 'Смета' },
+  { key: 'object', label: 'tabs.object' },
+  { key: 'scene', label: 'tabs.scene' },
+  { key: 'cost', label: 'tabs.cost' },
 ] as const;
 
 export function RightPanel() {
@@ -17,6 +18,7 @@ export function RightPanel() {
   const rightTab = useUi((s) => s.rightTab);
   const setRightTab = useUi((s) => s.setRightTab);
   const prevSelection = useRef(selection);
+  const t = useT();
 
   useEffect(() => {
     // клик по панели/крепежу в 3D-сцене — сразу открыть инспектор объекта
@@ -30,13 +32,13 @@ export function RightPanel() {
     <>
       <WarningsPanel />
       <div className="tabs">
-        {TABS.map((t) => (
+        {TABS.map((tab) => (
           <button
-            key={t.key}
-            className={rightTab === t.key ? 'tab on' : 'tab'}
-            onClick={() => setRightTab(t.key)}
+            key={tab.key}
+            className={rightTab === tab.key ? 'tab on' : 'tab'}
+            onClick={() => setRightTab(tab.key)}
           >
-            {t.label}
+            {t(tab.label)}
           </button>
         ))}
       </div>

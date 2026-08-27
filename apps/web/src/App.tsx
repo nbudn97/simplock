@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Toolbar } from './ui/Toolbar';
 import { Catalog } from './ui/Catalog';
 import { RightPanel } from './ui/RightPanel';
@@ -6,13 +7,40 @@ import { CutlistModal, InstructionsModal, ConfirmModal, ShortcutsModal } from '.
 import { LibraryModal } from './ui/LibraryModal';
 import { useScene } from './store/sceneStore';
 import { useUi } from './store/uiStore';
+import { useT } from './i18n';
 
 // Three.js/R3F (~1 МБ) грузится асинхронно: UI отрисовывается сразу
 const Viewport = lazy(() => import('./three/Viewport').then((m) => ({ default: m.Viewport })));
 
+/** Страховка от «белого экрана»: ошибка рендера показывает сообщение и стек. */
+class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="crash-screen">
+          <h1>Ошибка интерфейса / UI error</h1>
+          <p className="hint">{String(this.state.error)}</p>
+          <pre>{this.state.error.stack}</pre>
+          <button className="btn" onClick={() => location.reload()}>
+            Перезагрузить / Reload
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   const message = useScene((s) => s.message);
   const setMessage = useScene((s) => s.setMessage);
+  const t = useT();
 
   useEffect(() => {
     if (!message) return;
@@ -98,31 +126,33 @@ export default function App() {
   }, []);
 
   return (
-    <div className="app">
-      <Toolbar />
-      <div className="main">
-        <aside className="left">
-          <Catalog />
-        </aside>
-        <Suspense
-          fallback={
-            <div className="viewport-loading" aria-busy="true">
-              Загрузка 3D-сцены…
-            </div>
-          }
-        >
-          <Viewport />
-        </Suspense>
-        <aside className="right">
-          <RightPanel />
-        </aside>
+    <ErrorBoundary>
+      <div className="app">
+        <Toolbar />
+        <div className="main">
+          <aside className="left">
+            <Catalog />
+          </aside>
+          <Suspense
+            fallback={
+              <div className="viewport-loading" aria-busy="true">
+                {t('vp.loading')}
+              </div>
+            }
+          >
+            <Viewport />
+          </Suspense>
+          <aside className="right">
+            <RightPanel />
+          </aside>
+        </div>
+        {message && <div className="toast">{message}</div>}
+        <CutlistModal />
+        <InstructionsModal />
+        <LibraryModal />
+        <ShortcutsModal />
+        <ConfirmModal />
       </div>
-      {message && <div className="toast">{message}</div>}
-      <CutlistModal />
-      <InstructionsModal />
-      <LibraryModal />
-      <ShortcutsModal />
-      <ConfirmModal />
-    </div>
+    </ErrorBoundary>
   );
 }

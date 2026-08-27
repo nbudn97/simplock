@@ -72,6 +72,14 @@ window.addEventListener('beforeunload', (e) => {
   e.returnValue = '';
 });
 
+// язык интерфейса из localStorage применяется до первого рендера
+const ui = useUi.getState();
+document.documentElement.lang = ui.lang;
+document.title =
+  ui.lang === 'en'
+    ? 'SIMPLOCK - modular furniture constructor'
+    : 'SIMPLOCK - 3D-конструктор модульной мебели';
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <App />

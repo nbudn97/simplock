@@ -6,6 +6,7 @@ import { buildAssembly } from '../engine/assembly';
 import { renderAssemblyFrames } from '../three/stepFrames';
 import { exportScreenshot } from '../three/viewportState';
 import { SHEET } from '../engine/constants';
+import { getLang, stepText, useT } from '../i18n';
 
 /** Иконка бренда — переплетённая лента (из фирменного стиля Simple) */
 function BrandMark({ size = 24 }: { size?: number }) {
@@ -61,6 +62,7 @@ export function Toolbar() {
   const setCutlistLoading = useUi((s) => s.setCutlistLoading);
   const setCutlistOpen = useUi((s) => s.setCutlistOpen);
   const setCutlistData = useUi((s) => s.setCutlistData);
+  const setCutlistPayload = useUi((s) => s.setCutlistPayload);
   const setInstructionsOpen = useUi((s) => s.setInstructionsOpen);
   const setInstructionsText = useUi((s) => s.setInstructionsText);
   const setInstructionsLoading = useUi((s) => s.setInstructionsLoading);
@@ -68,22 +70,27 @@ export function Toolbar() {
   const setAssemblyMode = useUi((s) => s.setAssemblyMode);
   const theme = useUi((s) => s.theme);
   const setTheme = useUi((s) => s.setTheme);
+  const lang = useUi((s) => s.lang);
+  const setLang = useUi((s) => s.setLang);
   const [fileMenuOpen, setFileMenuOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const t = useT();
 
   const generateCutlist = async () => {
     const cutPanels = buildCutList(Object.values(panels));
     if (!cutPanels.length) {
-      setMessage('Сцена пуста — добавьте панели');
+      setMessage(t('toolbar.cutlistEmpty'));
       return;
     }
     setCutlistLoading(true);
     setCutlistOpen(true);
     try {
+      const payload = { sheet: SHEET, panels: cutPanels, lang: getLang() };
+      setCutlistPayload(payload);
       const res = await fetch('/api/v1/cutlist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sheet: SHEET, panels: cutPanels }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       setCutlistData(data);
@@ -94,7 +101,7 @@ export function Toolbar() {
         waste: 0,
         svg: '',
         sheets: [],
-        error: 'Бэкенд недоступен. Запустите FastAPI: uvicorn app.main:app (порт 8200)',
+        error: t('toolbar.cutlistBackend'),
       });
     }
     setCutlistLoading(false);
@@ -103,11 +110,11 @@ export function Toolbar() {
   const generateInstructions = async () => {
     const { steps } = buildAssembly(panels, joints);
     if (!steps.length) {
-      setMessage('Нет соединений — нечего собирать');
+      setMessage(t('toolbar.noJoints'));
       return;
     }
     setInstructionsOpen(true);
-    setInstructionsText(steps.map((s) => s.text));
+    setInstructionsText(steps.map((s) => stepText(s.text, s.textKey, s.params)));
     setInstructionsLoading(true);
 
     // кадры реальных 3D-моделей (клиентский рендер, как в рабочем окне).
@@ -126,8 +133,9 @@ export function Toolbar() {
         body: JSON.stringify({
           panels: Object.values(panels),
           joints: Object.values(joints),
-          steps,
+          steps: steps.map((s) => ({ ...s, text: stepText(s.text, s.textKey, s.params) })),
           frames,
+          lang: getLang(),
         }),
       });
       if (!res.ok) throw new Error(String(res.status));
@@ -138,9 +146,9 @@ export function Toolbar() {
       a.download = 'инструкция-по-сборке.pdf';
       a.click();
       URL.revokeObjectURL(url);
-      setMessage('PDF-инструкция сформирована');
+      setMessage(t('toolbar.pdfOk'));
     } catch (e) {
-      setMessage('PDF недоступен (бэкенд выключен) — показаны текстовые шаги');
+      setMessage(t('toolbar.pdfFail'));
     }
     setInstructionsLoading(false);
   };
@@ -151,11 +159,11 @@ export function Toolbar() {
         <BrandMark />
         <span className="brand-text">
           <span className="brand-name">SIMPLOCK</span>
-          <span className="brand-sub">конструктор модульной мебели</span>
+          <span className="brand-sub">{t('brand.sub')}</span>
         </span>
       </span>
       <div className="toolbar-actions">
-        <button className="btn icon" disabled={!canUndo} onClick={undo} title="Отменить (Ctrl+Z)">
+        <button className="btn icon" disabled={!canUndo} onClick={undo} title={t('toolbar.undo')}>
           ↩
         </button>
         <div className="history-wrap">
@@ -163,7 +171,7 @@ export function Toolbar() {
             className="btn caret"
             disabled={!canUndo}
             onClick={() => setHistoryOpen(!historyOpen)}
-            title="История изменений"
+            title={t('toolbar.history')}
           >
             ▾
           </button>
@@ -181,14 +189,14 @@ export function Toolbar() {
                     setHistoryOpen(false);
                   }}
                 >
-                  Шаг {pastDepth - depth + 1}
+                  {t('toolbar.step', { n: pastDepth - depth + 1 })}
                 </button>
               ))}
-              {!pastDepth && <span className="hint">Нет действий</span>}
+              {!pastDepth && <span className="hint">{t('toolbar.noHistory')}</span>}
             </div>
           )}
         </div>
-        <button className="btn icon" disabled={!canRedo} onClick={redo} title="Повторить (Ctrl+Shift+Z / Ctrl+Y)">
+        <button className="btn icon" disabled={!canRedo} onClick={redo} title={t('toolbar.redo')}>
           ↪
         </button>
 
@@ -197,43 +205,43 @@ export function Toolbar() {
         <button
           className={dimsVisible ? 'btn on' : 'btn'}
           onClick={() => setDimsVisible(!dimsVisible)}
-          title="Показать/скрыть габаритные размеры (ЕСКД)"
+          title={t('toolbar.dims')}
         >
-          Размеры
+          {t('toolbar.dimsBtn')}
         </button>
         <button
           className={slotsVisible ? 'btn on' : 'btn'}
           onClick={() => setSlotsVisible(!slotsVisible)}
-          title="Зелёные конусы — свободные пазы крепежей, тёмные — занятые"
+          title={t('toolbar.slots')}
         >
-          Пазы
+          {t('toolbar.slotsBtn')}
         </button>
-        <button className="btn icon" onClick={exportScreenshot} title="Скриншот сцены → simplock-view.png">
+        <button className="btn icon" onClick={exportScreenshot} title={t('toolbar.screenshot')}>
           📷
         </button>
 
         <span className="toolbar-sep" />
 
-        <button className="btn primary" onClick={generateCutlist} title="Сгенерировать раскладку">
-          Раскладка
+        <button className="btn primary" onClick={generateCutlist} title={t('toolbar.cutlist')}>
+          {t('toolbar.cutlistBtn')}
         </button>
-        <button className="btn primary" onClick={generateInstructions} title="Инструкция по сборке">
-          Инструкция PDF
+        <button className="btn primary" onClick={generateInstructions} title={t('toolbar.instructions')}>
+          {t('toolbar.instructionsBtn')}
         </button>
         <button
           className={assemblyMode ? 'btn on' : 'btn'}
           onClick={() => setAssemblyMode(!assemblyMode)}
           disabled={!Object.keys(joints).length}
-          title="Пошаговая сборка: подсветка следующего узла прямо в сцене"
+          title={t('toolbar.assembly')}
         >
-          Сборка
+          {t('toolbar.assemblyBtn')}
         </button>
 
         <span className="toolbar-sep" />
 
         <div className="history-wrap">
           <button className="btn" onClick={() => setFileMenuOpen(!fileMenuOpen)}>
-            Файл ▾
+            {t('toolbar.file')} ▾
           </button>
           {fileMenuOpen && (
             <div className="history-dropdown" onMouseLeave={() => setFileMenuOpen(false)}>
@@ -244,7 +252,7 @@ export function Toolbar() {
                   setFileMenuOpen(false);
                 }}
               >
-                Сохранить
+                {t('toolbar.save')}
               </button>
               <button
                 className="history-item"
@@ -253,7 +261,7 @@ export function Toolbar() {
                   setFileMenuOpen(false);
                 }}
               >
-                Загрузить…
+                {t('toolbar.load')}
               </button>
               <button
                 className="history-item"
@@ -262,7 +270,7 @@ export function Toolbar() {
                   setFileMenuOpen(false);
                 }}
               >
-                Библиотека изделий
+                {t('toolbar.library')}
               </button>
             </div>
           )}
@@ -276,12 +284,12 @@ export function Toolbar() {
             const f = e.target.files?.[0];
             if (!f) return;
             f.text()
-              .then((t) => JSON.parse(t))
+              .then((txt) => JSON.parse(txt))
               .then((data) => {
                 loadFromFile(data);
-                setMessage('Проект загружен');
+                setMessage(t('toolbar.loaded'));
               })
-              .catch(() => setMessage('Не удалось прочитать файл'));
+              .catch(() => setMessage(t('toolbar.badFile')));
             e.target.value = '';
           }}
         />
@@ -291,9 +299,16 @@ export function Toolbar() {
         <button
           className="btn icon"
           onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          title="Тёмная/светлая тема"
+          title={t('toolbar.theme')}
         >
           {theme === 'dark' ? '☀' : '🌙'}
+        </button>
+        <button
+          className="btn icon"
+          onClick={() => setLang(lang === 'ru' ? 'en' : 'ru')}
+          title={t('toolbar.lang')}
+        >
+          {lang === 'ru' ? 'EN' : 'RU'}
         </button>
         <button
           className="btn icon"

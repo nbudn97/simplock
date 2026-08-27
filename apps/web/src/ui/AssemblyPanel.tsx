@@ -3,6 +3,7 @@ import { useScene } from '../store/sceneStore';
 import { useUi } from '../store/uiStore';
 import { buildAssembly } from '../engine/assembly';
 import { setAssemblyHighlight } from '../three/assemblyHighlight';
+import { stepText, useT } from '../i18n';
 
 /**
  * Панель режима «Сборка»: шаги из buildAssembly (ярусы полок, группы стенок,
@@ -17,6 +18,7 @@ export function AssemblyPanel() {
   const index = useUi((s) => s.assemblyIndex);
   const setMode = useUi((s) => s.setAssemblyMode);
   const setIndex = useUi((s) => s.setAssemblyIndex);
+  const t = useT();
 
   const steps = useMemo(
     () => buildAssembly(panels, joints).steps,
@@ -42,14 +44,14 @@ export function AssemblyPanel() {
   return (
     <div className="assembly-panel">
       <div className="assembly-head">
-        <strong>Сборка по шагам</strong>
+        <strong>{t('asm.title')}</strong>
         <span className="hint">{steps.length ? `${Math.min(index, steps.length - 1) + 1} / ${steps.length}` : '—'}</span>
         <span style={{ flex: 1 }} />
         <button
           className="btn small"
           disabled={!step || index <= 0}
           onClick={() => setIndex(index - 1)}
-          title="Предыдущий шаг"
+          title={t('asm.prev')}
         >
           ‹
         </button>
@@ -57,19 +59,21 @@ export function AssemblyPanel() {
           className="btn small"
           disabled={!step || index >= steps.length - 1}
           onClick={() => setIndex(index + 1)}
-          title="Следующий шаг"
+          title={t('asm.next')}
         >
           ›
         </button>
-        <button className="btn small" onClick={() => setMode(false)} title="Выйти из режима сборки">
+        <button className="btn small" onClick={() => setMode(false)} title={t('asm.exit')}>
           ✕
         </button>
       </div>
       {step ? (
-        <p style={{ margin: '6px 0 0', fontSize: 13, lineHeight: 1.5 }}>{step.text}</p>
+        <p style={{ margin: '6px 0 0', fontSize: 13, lineHeight: 1.5 }}>
+          {stepText(step.text, step.textKey, step.params)}
+        </p>
       ) : (
         <p className="hint" style={{ margin: '6px 0 0' }}>
-          В сцене нет соединений — поставьте крепежи, чтобы построить порядок сборки.
+          {t('asm.noJoints')}
         </p>
       )}
     </div>

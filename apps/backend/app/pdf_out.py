@@ -439,6 +439,52 @@ def _panel_label(pid, panels):
 
 # ------------------------------------------------------------------- PDF ----
 
+PDF_LABELS_RU = {
+    "title": "Инструкция по сборке",
+    "subtitle": "SIMPLOCK · конструктор модульной мебели · {today}",
+    "page": "стр. {n} / {total}",
+    "dims": "Габариты изделия",
+    "dimsSize": "Ш × Г × В: {w} × {d} × {h} мм",
+    "contents": "Состав",
+    "contentsLine": "панелей: {panels} · крепежей: {joints} (L: {l}, T: {t}, X: {x})",
+    "spec": "Спецификация панелей",
+    "size": "Размер, мм",
+    "qty": "Кол-во",
+    "ids": "ID панелей",
+    "noPanels": "В изделии нет панелей",
+    "newParts": "новые детали шага",
+    "installed": "установлены ранее",
+    "stepOf": "Шаг {n} из {total}",
+    "stepParts": "Детали этого шага",
+    "andMore": " и ещё {n}",
+}
+
+PDF_LABELS_EN = {
+    "title": "Assembly instructions",
+    "subtitle": "SIMPLOCK · modular furniture constructor · {today}",
+    "page": "p. {n} / {total}",
+    "dims": "Product dimensions",
+    "dimsSize": "W × D × H: {w} × {d} × {h} mm",
+    "contents": "Contents",
+    "contentsLine": "panels: {panels} · fasteners: {joints} (L: {l}, T: {t}, X: {x})",
+    "spec": "Panel specification",
+    "size": "Size, mm",
+    "qty": "Qty",
+    "ids": "Panel IDs",
+    "noPanels": "No panels in the product",
+    "newParts": "new parts of the step",
+    "installed": "installed earlier",
+    "stepOf": "Step {n} of {total}",
+    "stepParts": "Parts of this step",
+    "andMore": " and {n} more",
+}
+
+
+def _pdf_label(lang, key, **params):
+    d = PDF_LABELS_EN if lang == "en" else PDF_LABELS_RU
+    return d[key].format(**params)
+
+
 def _wrap(text, font, size, max_w):
     lines, cur = [], ""
     for word in text.split():
@@ -454,7 +500,7 @@ def _wrap(text, font, size, max_w):
     return lines
 
 
-def _ids_summary(ids, font, size, max_w):
+def _ids_summary(ids, font, size, max_w, lang="ru"):
     """ID через запятую, пока влезают в ширину; остаток — «и ещё N» (без
     обрезки посередине идентификатора)."""
     joined = ", ".join(ids)
@@ -464,7 +510,7 @@ def _ids_summary(ids, font, size, max_w):
     for pid in ids:
         candidate = shown + [pid]
         remaining = len(ids) - len(candidate)
-        tail = f" и ещё {remaining}" if remaining else ""
+        tail = _pdf_label(lang, "andMore", n=remaining) if remaining else ""
         if pdfmetrics.stringWidth(", ".join(candidate) + tail, font, size) <= max_w:
             shown = candidate
         else:
@@ -472,7 +518,7 @@ def _ids_summary(ids, font, size, max_w):
     if not shown:
         shown = [ids[0]]
     remaining = len(ids) - len(shown)
-    tail = f" и ещё {remaining}" if remaining else ""
+    tail = _pdf_label(lang, "andMore", n=remaining) if remaining else ""
     return ", ".join(shown) + tail
 
 
@@ -490,22 +536,22 @@ def _swatch(c, x, y, size, color, label, font):
     _text(c, x + size + 6, y - size + 2.5, label, font, 9.5, MUTED)
 
 
-def _footer(c, page_no, total, font):
+def _footer(c, page_no, total, font, lang="ru"):
     c.setStrokeColorRGB(0.85, 0.85, 0.88)
     c.setLineWidth(0.6)
     c.line(MARGIN, MARGIN - 8, PAGE_W - MARGIN, MARGIN - 8)
-    _text(c, MARGIN, MARGIN - 22, "Инструкция по сборке — SIMPLOCK, конструктор модульной мебели", font, 9, MUTED)
-    c.drawRightString(PAGE_W - MARGIN, MARGIN - 22, f"стр. {page_no} / {total}")
+    _text(c, MARGIN, MARGIN - 22, f"{_pdf_label(lang, 'title')} — SIMPLOCK, {_pdf_label(lang, 'subtitle', today='')}", font, 9, MUTED)
+    c.drawRightString(PAGE_W - MARGIN, MARGIN - 22, _pdf_label(lang, "page", n=page_no, total=total))
 
 
-def build_pdf(panels, joints, steps, frames=None):
+def build_pdf(panels, joints, steps, frames=None, lang="ru"):
     """steps — шаги сборки в формате AssemblyStep (engine/assembly.ts),
     построены фронтендом и присланы как есть."""
     font, font_b = _ensure_fonts()
     total_pages = len(steps) + 1
     buf = io.BytesIO()
     c = rl_canvas.Canvas(buf, pagesize=landscape(A4))
-    c.setTitle("Инструкция по сборке")
+    c.setTitle(_pdf_label(lang, "title"))
 
     def frame_image(k):
         """ImageReader кадра k (base64-JPEG) или None вне диапазона."""
@@ -531,46 +577,45 @@ def build_pdf(panels, joints, steps, frames=None):
             jc[t] += 1
 
     # ------------------------------------------------------------ титул ----
-    _text(c, MARGIN, PAGE_H - 64, "Инструкция по сборке", font_b, 24)
-    _text(c, MARGIN, PAGE_H - 84, f"SIMPLOCK · конструктор модульной мебели · {today}", font, 11, MUTED)
+    _text(c, MARGIN, PAGE_H - 64, _pdf_label(lang, "title"), font_b, 24)
+    _text(c, MARGIN, PAGE_H - 84, _pdf_label(lang, "subtitle", today=today), font, 11, MUTED)
     c.setStrokeColorRGB(1.0, 0.62, 0.10)
     c.setLineWidth(3)
     c.line(MARGIN, PAGE_H - 96, MARGIN + 120, PAGE_H - 96)
 
     info_x = MARGIN
     info_y = PAGE_H - 140
-    _text(c, info_x, info_y, "Габариты изделия", font_b, 12.5)
-    _text(c, info_x, info_y - 17, f"Ш × Г × В: {dims[0]} × {dims[1]} × {dims[2]} мм", font, 11)
-    _text(c, info_x, info_y - 44, "Состав", font_b, 12.5)
+    _text(c, info_x, info_y, _pdf_label(lang, "dims"), font_b, 12.5)
+    _text(c, info_x, info_y - 17, _pdf_label(lang, "dimsSize", w=dims[0], d=dims[1], h=dims[2]), font, 11)
+    _text(c, info_x, info_y - 44, _pdf_label(lang, "contents"), font_b, 12.5)
     _text(
         c, info_x, info_y - 61,
-        f"панелей: {len(panels)} · крепежей: {len(joints)} "
-        f"(L: {jc['L']}, T: {jc['T']}, X: {jc['X']})",
+        _pdf_label(lang, "contentsLine", panels=len(panels), joints=len(joints), l=jc['L'], t=jc['T'], x=jc['X']),
         font, 11,
     )
 
     spec_y = info_y - 92
-    _text(c, info_x, spec_y, "Спецификация панелей", font_b, 12.5)
+    _text(c, info_x, spec_y, _pdf_label(lang, "spec"), font_b, 12.5)
     row_y = spec_y - 20
     if unique:
-        _text(c, info_x + 6, row_y, "Размер, мм", font_b, 10, MUTED)
-        _text(c, info_x + 150, row_y, "Кол-во", font_b, 10, MUTED)
-        _text(c, info_x + 230, row_y, "ID панелей", font_b, 10, MUTED)
+        _text(c, info_x + 6, row_y, _pdf_label(lang, "size"), font_b, 10, MUTED)
+        _text(c, info_x + 150, row_y, _pdf_label(lang, "qty"), font_b, 10, MUTED)
+        _text(c, info_x + 230, row_y, _pdf_label(lang, "ids"), font_b, 10, MUTED)
         row_y -= 16
         c.setStrokeColorRGB(0.87, 0.87, 0.9)
         c.setLineWidth(0.5)
         for (ln, wd), ids in sorted(unique.items(), key=lambda kv: (-kv[0][0] * kv[0][1], kv[0])):
             _text(c, info_x + 6, row_y, f"{ln} × {wd}", font, 10.5)
             _text(c, info_x + 150, row_y, str(len(ids)), font, 10.5)
-            _text(c, info_x + 230, row_y, _ids_summary(ids, font, 10.5, 196), font, 10.5)
+            _text(c, info_x + 230, row_y, _ids_summary(ids, font, 10.5, 196, lang), font, 10.5)
             c.line(info_x, row_y - 5, info_x + 430, row_y - 5)
             row_y -= 17
     else:
-        _text(c, info_x + 6, row_y, "В изделии нет панелей", font, 10.5, MUTED)
+        _text(c, info_x + 6, row_y, _pdf_label(lang, "noPanels"), font, 10.5, MUTED)
 
     hint_y = MARGIN + 46
-    _swatch(c, info_x, hint_y, 10, JOINT_STEP, "новые детали шага", font)
-    _swatch(c, info_x, hint_y - 18, 10, INSTALLED, "установлены ранее", font)
+    _swatch(c, info_x, hint_y, 10, JOINT_STEP, _pdf_label(lang, "newParts"), font)
+    _swatch(c, info_x, hint_y - 18, 10, INSTALLED, _pdf_label(lang, "installed"), font)
 
     # изометрия изделия целиком справа: реальный кадр (если есть) или вектор
     cover = frame_image(0)
@@ -586,7 +631,7 @@ def build_pdf(panels, joints, steps, frames=None):
         mapper = _Mapper(items, PAGE_W * 0.52, MARGIN + 30, PAGE_W * 0.46, PAGE_H - 170)
         _draw_items(c, items, mapper, lambda it: JOINT_BODY if it["kind"] == "joint" else WOOD)
 
-    _footer(c, 1, total_pages, font)
+    _footer(c, 1, total_pages, font, lang)
     c.showPage()
 
     # ------------------------------------------------------------- шаги ----
@@ -628,7 +673,7 @@ def build_pdf(panels, joints, steps, frames=None):
 
         # правая колонка
         ty = PAGE_H - 70
-        _text(c, right_x, ty, f"Шаг {idx + 1} из {len(steps)}", font_b, 17)
+        _text(c, right_x, ty, _pdf_label(lang, "stepOf", n=idx + 1, total=len(steps)), font_b, 17)
         c.setStrokeColorRGB(1.0, 0.62, 0.10)
         c.setLineWidth(2.5)
         c.line(right_x, ty - 8, right_x + 64, ty - 8)
@@ -640,7 +685,7 @@ def build_pdf(panels, joints, steps, frames=None):
 
         if step["newPanels"]:
             ty -= 12
-            _text(c, right_x, ty, "Детали этого шага", font_b, 12)
+            _text(c, right_x, ty, _pdf_label(lang, "stepParts"), font_b, 12)
             ty -= 18
             for pid in step["newPanels"]:
                 p = panels_by_id.get(pid)
@@ -650,8 +695,8 @@ def build_pdf(panels, joints, steps, frames=None):
                 ty -= 15.5
 
         ty -= 14
-        _swatch(c, right_x, ty, 10, JOINT_STEP, "новые детали шага", font)
-        _swatch(c, right_x + 160, ty, 10, INSTALLED, "установлены ранее", font)
+        _swatch(c, right_x, ty, 10, JOINT_STEP, _pdf_label(lang, "newParts"), font)
+        _swatch(c, right_x + 160, ty, 10, INSTALLED, _pdf_label(lang, "installed"), font)
 
         # прогресс
         bar_y = MARGIN + 8
@@ -660,7 +705,7 @@ def build_pdf(panels, joints, steps, frames=None):
             c.setFillColorRGB(*(1.0, 0.62, 0.10) if i <= idx else (0.88, 0.88, 0.91))
             c.rect(right_x + i * (seg_w + 3), bar_y, seg_w, 4, fill=1, stroke=0)
 
-        _footer(c, idx + 2, total_pages, font)
+        _footer(c, idx + 2, total_pages, font, lang)
         c.showPage()
 
     c.save()

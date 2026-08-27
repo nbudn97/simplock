@@ -1,4 +1,5 @@
-def svg_cutlist(sheets: dict, sheet_w: float, sheet_h: float) -> str:
+def svg_cutlist(sheets: dict, sheet_w: float, sheet_h: float, lang: str = "ru") -> str:
+    sheet_label = "Sheet {n} ({w}×{h} mm)" if lang == "en" else "Лист {n} ({w}×{h} мм)"
     scale = 0.22
     sw = sheet_w * scale
     sh = sheet_h * scale
@@ -18,7 +19,7 @@ def svg_cutlist(sheets: dict, sheet_w: float, sheet_h: float) -> str:
         )
         parts.append(
             f'<text x="15" y="{off_y - 4:.1f}" font-size="12" fill="#334155">'
-            f'Лист {idx + 1} (2800×2070 мм)</text>'
+            f'{sheet_label.format(n=idx + 1, w=round(sheet_w), h=round(sheet_h))}</text>'
         )
         for it in sheets[idx]:
             x = 15 + it["x"] * scale

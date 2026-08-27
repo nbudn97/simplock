@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useScene } from '../store/sceneStore';
 import { occupancyCount } from '../engine/joints';
 import { JOINT_DEFS } from '../engine/constants';
+import { useT } from '../i18n';
 
 /** числовая сортировка id: p2 раньше p10 */
 const byIdNum = (a: string, b: string) => {
@@ -17,6 +18,7 @@ export function SceneTree() {
   const select = useScene((s) => s.select);
   const [openPanels, setOpenPanels] = useState(true);
   const [openJoints, setOpenJoints] = useState(true);
+  const t = useT();
 
   const panelIds = useMemo(() => Object.keys(panels).sort(byIdNum), [panels]);
   const jointIds = useMemo(() => Object.keys(joints).sort(byIdNum), [joints]);
@@ -26,7 +28,7 @@ export function SceneTree() {
   return (
     <div className="panel tree">
       <button className="tree-head" onClick={() => setOpenPanels(!openPanels)}>
-        <span>{openPanels ? '▾' : '▸'} Панели</span>
+        <span>{openPanels ? '▾' : '▸'} {t('tree.panels')}</span>
         <span className="tree-count">{panelIds.length}</span>
       </button>
       {openPanels && (
@@ -52,7 +54,7 @@ export function SceneTree() {
       )}
 
       <button className="tree-head" onClick={() => setOpenJoints(!openJoints)}>
-        <span>{openJoints ? '▾' : '▸'} Крепежи</span>
+        <span>{openJoints ? '▾' : '▸'} {t('tree.joints')}</span>
         <span className="tree-count">{jointIds.length}</span>
       </button>
       {openJoints && (
@@ -68,7 +70,7 @@ export function SceneTree() {
                   <span className="tree-icon">{j.type}</span>
                   {id}
                   <span className="tree-sub">
-                    {occupancyCount(j)}/{JOINT_DEFS[j.type].slots.length} пазов
+                    {t('tree.slots', { n: occupancyCount(j), m: JOINT_DEFS[j.type].slots.length })}
                   </span>
                 </button>
               </li>

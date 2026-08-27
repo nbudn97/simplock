@@ -5,6 +5,7 @@ import { useUi } from '../store/uiStore';
 import { findSnap } from '../engine/snapping';
 import { nearestEdge } from '../engine/panelGeometry';
 import type { V3 } from '../engine/types';
+import { t } from '../i18n';
 
 let dragState: {
   id: string;
@@ -195,7 +196,7 @@ function onDragKey(ev: KeyboardEvent) {
     // на пазы; если панель ещё не двигали, откатывать нечего
     if (dragState.historyPushed) {
       store.undo();
-      store.setMessage('Перетаскивание отменено');
+      store.setMessage(t('msg.dragCancelled'));
     }
     store.endDrag(dragState.id);
     cleanup();

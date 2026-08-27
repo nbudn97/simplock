@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 
 /** Команда камере: пресет вида или zoom-to-fit по габаритной рамке изделия. */
 export type CameraCommand =
-  | { kind: 'preset'; view: 'iso' | 'top' | 'front' }
+  | { kind: 'preset'; view: 'iso' | 'top' | 'front' | 'side' }
   | { kind: 'fit' };
 
 /** Модульное состояние вьюпорта: камера, размеры canvas, gl-рендерер. */

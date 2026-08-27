@@ -2,6 +2,7 @@ import type { Joint, Panel } from './types';
 import { JOINT_DEFS } from './constants';
 import { add, cross, dot, sub } from './math';
 import { rotateLocal, slotGuestExtent } from './snapping';
+import type { I18nKey } from '../i18n';
 
 /**
  * Валидация сцены — чистые проверки поверх данных (без Three.js).
@@ -18,6 +19,9 @@ export interface SceneIssue {
   kind: 'floating-panel' | 'seat-conflict' | 'dangling-ref' | 'single-joint-junction';
   target: { type: 'panel' | 'joint'; id: string };
   message: string;
+  /** ключ перевода (en) — для WarningsPanel; message остаётся русским для тестов */
+  messageKey: I18nKey | null;
+  params?: Record<string, string | number>;
 }
 
 /** допуск посадки в паз, мм: вдоль входа панель обязана стоять на упоре,
@@ -39,6 +43,8 @@ export function validateScene(panels: Record<string, Panel>, joints: Record<stri
         kind: 'dangling-ref',
         target: { type: 'joint', id: j.id },
         message: `Крепеж ${j.id} висит на несуществующей панели ${hostId}`,
+        messageKey: 'val.danglingJoint',
+        params: { id: j.id, host: hostId },
       });
     }
     for (const s of Object.values(j.slots)) {
@@ -50,6 +56,8 @@ export function validateScene(panels: Record<string, Panel>, joints: Record<stri
           kind: 'dangling-ref',
           target: { type: 'joint', id: j.id },
           message: `Паз ${s.id} крепежа ${j.id} держит несуществующую панель ${s.occupiedBy.panelId}`,
+          messageKey: 'val.danglingSlot',
+          params: { slot: s.id, id: j.id, panel: s.occupiedBy.panelId },
         });
       }
     }
@@ -66,6 +74,8 @@ export function validateScene(panels: Record<string, Panel>, joints: Record<stri
         kind: 'floating-panel',
         target: { type: 'panel', id: p.id },
         message: `Панель ${p.id} не соединена крепежами ни с одной панелью`,
+        messageKey: 'val.floating',
+        params: { id: p.id },
       });
     }
   }
@@ -130,6 +140,8 @@ export function validateScene(panels: Record<string, Panel>, joints: Record<stri
       kind: 'single-joint-junction',
       target: { type: 'joint', id: held[0] },
       message: `Стык ${key} держится на одном крепеже — добавьте второй`,
+      messageKey: 'val.singleJunction',
+      params: { junction: key },
     });
   }
 
@@ -140,6 +152,8 @@ export function validateScene(panels: Record<string, Panel>, joints: Record<stri
       kind: 'seat-conflict',
       target: { type: 'joint', id: [...jids][0] },
       message: `Конфликтная посадка панели ${pid}: она не может сидеть на упорах крепежей ${[...jids].join(', ')}`,
+      messageKey: 'val.seatConflict',
+      params: { panel: pid, joints: [...jids].join(', ') },
     });
   }
 

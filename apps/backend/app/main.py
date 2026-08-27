@@ -12,13 +12,16 @@ from pydantic import BaseModel
 
 from .packing import pack_cutlist
 from .svg_out import svg_cutlist
+from .dxf_out import dxf_cutlist
 from .pdf_out import build_pdf
 
 app = FastAPI(title="Furniture Constructor API", version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[
+        f"http://localhost:{port}" for port in range(5173, 5180)
+    ],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -86,23 +89,34 @@ class CutlistPanel(BaseModel):
 class CutlistRequest(BaseModel):
     sheet: Dict[str, float]
     panels: List[CutlistPanel]
+    lang: str = "ru"
 
 
 @app.post("/api/v1/cutlist")
-def cutlist(req: CutlistRequest):
+def cutlist(req: CutlistRequest, format: str = "svg"):
+    sheet_w = req.sheet.get("width", 2800)
+    sheet_h = req.sheet.get("height", 2070)
+    kerf = req.sheet.get("kerf", 4)
     sheets = pack_cutlist(
         [p.model_dump() for p in req.panels],
-        req.sheet.get("width", 2800),
-        req.sheet.get("height", 2070),
-        req.sheet.get("kerf", 4),
+        sheet_w,
+        sheet_h,
+        kerf,
     )
+    if format == "dxf":
+        dxf = dxf_cutlist(sheets, sheet_w, sheet_h, kerf)
+        return Response(
+            content=dxf,
+            media_type="application/dxf",
+            headers={"Content-Disposition": 'attachment; filename="simplock-cutlist.dxf"'},
+        )
     used_bins = len(sheets)
-    total_area = sum(req.sheet.get("width", 2800) * req.sheet.get("height", 2070) for _ in range(used_bins))
+    total_area = sum(sheet_w * sheet_h for _ in range(used_bins))
     pieces_area = 0.0
     for p in req.panels:
         pieces_area += p.length * p.width * p.qty
     usage = round(pieces_area / total_area, 4) if total_area else 0
-    svg = svg_cutlist(sheets, req.sheet.get("width", 2800), req.sheet.get("height", 2070))
+    svg = svg_cutlist(sheets, sheet_w, sheet_h, req.lang)
     return {
         "totalSheets": used_bins,
         "usage": usage,
@@ -117,11 +131,12 @@ class InstructionsRequest(BaseModel):
     joints: List[Dict[str, Any]]
     steps: List[Dict[str, Any]]  # шаги сборки (AssemblyStep), считает фронтенд — engine/assembly.ts
     frames: List[str] = None  # base64-JPEG: [0] титул, [i+1] шаг i (опционально)
+    lang: str = "ru"
 
 
 @app.post("/api/v1/instructions")
 def instructions(req: InstructionsRequest):
-    pdf = build_pdf(req.panels, req.joints, req.steps, req.frames)
+    pdf = build_pdf(req.panels, req.joints, req.steps, req.frames, req.lang)
     return Response(
         content=pdf,
         media_type="application/pdf",

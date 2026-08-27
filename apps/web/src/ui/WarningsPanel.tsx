@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useScene } from '../store/sceneStore';
 import { validateScene, type SceneIssue } from '../engine/validation';
+import { issueText, useT } from '../i18n';
 
 const LEVEL_STYLE: Record<SceneIssue['level'], { icon: string }> = {
   error: { icon: '✕' },
@@ -13,6 +14,7 @@ export function WarningsPanel() {
   const version = useScene((s) => s.version);
   const select = useScene((s) => s.select);
   const [open, setOpen] = useState(true);
+  const t = useT();
 
   const issues = useMemo(
     () => validateScene(panels, joints),
@@ -27,7 +29,7 @@ export function WarningsPanel() {
   return (
     <div className="panel warnings">
       <button className="warnings-head" onClick={() => setOpen(!open)}>
-        <span>Проверки</span>
+        <span>{t('warn.title')}</span>
         <span className="warnings-badges">
           {errors > 0 && <span className="badge badge-error">{errors}</span>}
           {warns > 0 && <span className="badge badge-warn">{warns}</span>}
@@ -37,7 +39,7 @@ export function WarningsPanel() {
       </button>
       {open && (
         <ul className="warnings-list">
-          {issues.length === 0 && <li className="hint">Проблем не найдено.</li>}
+          {issues.length === 0 && <li className="hint">{t('warn.none')}</li>}
           {issues.map((iss, i) => {
             const st = LEVEL_STYLE[iss.level];
             return (
@@ -45,10 +47,10 @@ export function WarningsPanel() {
                 <button
                   className={`issue issue-${iss.level}`}
                   onClick={() => select(iss.target)}
-                  title="Выделить объект в сцене"
+                  title={t('warn.select')}
                 >
                   <span className={`issue-icon issue-icon-${iss.level}`}>{st.icon}</span>
-                  <span>{iss.message}</span>
+                  <span>{issueText(iss.message, iss.messageKey, iss.params)}</span>
                 </button>
               </li>
             );

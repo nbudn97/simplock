@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useScene } from '../store/sceneStore';
 import { useUi } from '../store/uiStore';
+import { useT } from '../i18n';
 import { DebugTweaks } from './DebugTweaks';
 
 export function Catalog() {
@@ -14,47 +15,48 @@ export function Catalog() {
   const setProductMode = useUi((s) => s.setProductMode);
   const [length, setLength] = useState(500);
   const [width, setWidth] = useState(400);
+  const t = useT();
 
   return (
     <div className="panel">
-      <h3>Каталог</h3>
+      <h3>{t('cat.title')}</h3>
       <div className="field">
-        <label>Длина, мм</label>
+        <label>{t('cat.length')}</label>
         <input type="number" value={length} min={80} onChange={(e) => setLength(+e.target.value)} />
       </div>
       <div className="field">
-        <label>Ширина, мм</label>
+        <label>{t('cat.width')}</label>
         <input type="number" value={width} min={80} onChange={(e) => setWidth(+e.target.value)} />
       </div>
       <button className="btn primary" onClick={() => addPanel(length, width)}>
-        + Добавить панель (16 мм)
+        {t('cat.addPanel')}
       </button>
 
       <div className="divider" />
-      <div className="hint" style={{ marginBottom: 6 }}>Режим перемещения:</div>
+      <div className="hint" style={{ marginBottom: 6 }}>{t('cat.moveMode')}</div>
       <div className="btn-row">
         <button
           className={!productMode ? 'btn on' : 'btn'}
           onClick={() => setProductMode(false)}
-          title="Перетаскивание двигает отдельные панели и крепежи"
+          title={t('cat.elementsTitle')}
         >
-          Элементы
+          {t('cat.elements')}
         </button>
         <button
           className={productMode ? 'btn on' : 'btn'}
           onClick={() => setProductMode(true)}
-          title="Перетаскивание двигает всё изделие целиком"
+          title={t('cat.productTitle')}
         >
-          Изделие
+          {t('cat.product')}
         </button>
       </div>
       <div className="hint" style={{ marginTop: 4 }}>
-        {productMode ? 'Перетаскивание и поворот (R) применяются ко всему изделию.' : 'Перетаскивание двигает выбранный элемент.'}
+        {productMode ? t('cat.moveProductHint') : t('cat.moveElementHint')}
       </div>
 
       <div className="divider" />
       <div className="hint" style={{ marginBottom: 6 }}>
-        Крепежи на ребро панели:
+        {t('cat.jointsOnEdge')}
       </div>
       <div className="btn-row">
         <button
@@ -77,24 +79,24 @@ export function Catalog() {
         </button>
       </div>
       <div className="hint" style={{ marginTop: 4 }}>
-        L/T — авто при снаппинге; X — вручную на ребро
+        {t('cat.jointHint')}
       </div>
 
       <div className="divider" />
       <DebugTweaks />
 
       <div className="divider" />
-      <button className="btn full" onClick={loadDemo} title="Полка + 2 стенки на L-крепежах, сверху T-крепежи — первый шаг сборки стеллажа">
-        Демо: полка + стенки
+      <button className="btn full" onClick={loadDemo} title={t('cat.demoTitle')}>
+        {t('cat.demo')}
       </button>
       <button
         className="btn danger full"
         onClick={() => {
           clearAll();
-          setMessage('Сцена очищена');
+          setMessage(t('cat.cleared'));
         }}
       >
-        Очистить сцену
+        {t('cat.clear')}
       </button>
     </div>
   );

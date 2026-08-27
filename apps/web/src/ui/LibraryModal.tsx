@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useUi } from '../store/uiStore';
 import { useScene } from '../store/sceneStore';
+import { useT } from '../i18n';
 import type { LibraryItem } from '../store/uiStore';
 
 export function LibraryModal() {
@@ -9,6 +10,7 @@ export function LibraryModal() {
   const setMessage = useScene((s) => s.setMessage);
   const [name, setName] = useState('');
   const importRef = useRef<HTMLInputElement>(null);
+  const t = useT();
 
   const refresh = async () => {
     ui.setLibraryLoading(true);
@@ -18,7 +20,7 @@ export function LibraryModal() {
       const data = (await res.json()) as LibraryItem[];
       ui.setLibrary(data);
     } catch {
-      ui.setLibrary([], 'Бэкенд недоступен. Запустите FastAPI на порту 8200 — библиотека хранится на сервере.');
+      ui.setLibrary([], t('lib.backendDown'));
     }
   };
 
@@ -36,11 +38,11 @@ export function LibraryModal() {
     const s = useScene.getState();
     const trimmed = name.trim();
     if (!trimmed) {
-      ui.setLibraryError('Введите название изделия');
+      ui.setLibraryError(t('lib.enterName'));
       return;
     }
     if (!Object.keys(s.panels).length && !Object.keys(s.joints).length) {
-      ui.setLibraryError('Сцена пуста — нечего сохранять');
+      ui.setLibraryError(t('lib.sceneEmpty'));
       return;
     }
     ui.setLibraryLoading(true);
@@ -60,7 +62,7 @@ export function LibraryModal() {
       setName('');
       await refresh();
     } catch {
-      ui.setLibrary([], 'Не удалось сохранить: бэкенд недоступен');
+      ui.setLibrary([], t('lib.saveFail'));
     }
   };
 
@@ -77,7 +79,7 @@ export function LibraryModal() {
       a.click();
       URL.revokeObjectURL(url);
     } catch {
-      ui.setLibraryError('Экспорт недоступен: бэкенд не отвечает');
+      ui.setLibraryError(t('lib.exportFail'));
     }
   };
 
@@ -88,13 +90,13 @@ export function LibraryModal() {
     try {
       items = JSON.parse(await file.text());
     } catch {
-      ui.setLibraryError('Файл не читается как JSON');
+      ui.setLibraryError(t('lib.notJson'));
       return;
     }
     // допускаем и «сырой» массив, и обёртку {items:[...]} из нашего экспорта
     const arr = Array.isArray(items) ? items : (items as { items?: unknown })?.items;
     if (!Array.isArray(arr)) {
-      ui.setLibraryError('Ожидается массив изделий (файл экспорта библиотеки)');
+      ui.setLibraryError(t('lib.expectArray'));
       return;
     }
     ui.setLibraryLoading(true);
@@ -107,9 +109,9 @@ export function LibraryModal() {
       if (!res.ok) throw new Error(String(res.status));
       const out = (await res.json()) as { imported: number };
       await refresh();
-      setMessage(out.imported > 0 ? `Импортировано изделий: ${out.imported}` : 'В файле нет изделий');
+      setMessage(out.imported > 0 ? t('lib.imported', { n: out.imported }) : t('lib.noItems'));
     } catch {
-      ui.setLibrary([], 'Импорт недоступен: бэкенд не отвечает (порт 8200)');
+      ui.setLibrary([], t('lib.importFail'));
     }
   };
 
@@ -119,37 +121,37 @@ export function LibraryModal() {
       panels: item.panels as never,
       joints: item.joints as never,
     });
-    useScene.getState().setMessage(`Изделие «${item.name}» загружено из библиотеки`);
+    useScene.getState().setMessage(t('lib.loaded', { name: item.name }));
   };
 
   const askLoad = (item: LibraryItem) => {
     ui.askConfirm(
-      'Загрузка из библиотеки',
-      `Загрузить «${item.name}»? Текущая сцена будет заменена (можно отменить через Ctrl+Z).`,
+      t('lib.loadTitle'),
+      t('lib.loadText', { name: item.name }),
       () => loadItem(item),
-      'Загрузить',
+      t('lib.loadLabel'),
     );
   };
 
   const askDelete = (item: LibraryItem) => {
     ui.askConfirm(
-      'Удаление из библиотеки',
-      `Удалить «${item.name}» из библиотеки? Это действие необратимо.`,
+      t('lib.deleteTitle'),
+      t('lib.deleteText', { name: item.name }),
       async () => {
         try {
           await fetch(`/api/v1/library/${item.id}`, { method: 'DELETE' });
           await refresh();
         } catch {
-          ui.setLibrary([], 'Не удалось удалить: бэкенд недоступен');
+          ui.setLibrary([], t('lib.deleteFail'));
         }
       },
-      'Удалить',
+      t('modal.delete'),
     );
   };
 
   const fmtDate = (iso: string) => {
     try {
-      return new Date(iso).toLocaleString('ru-RU', {
+      return new Date(iso).toLocaleString(useUi.getState().lang === 'en' ? 'en-GB' : 'ru-RU', {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
@@ -165,46 +167,46 @@ export function LibraryModal() {
     <div className="modal-backdrop" onClick={() => ui.setLibraryOpen(false)}>
       <div className="modal library-modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <h3>Библиотека изделий</h3>
+          <h3>{t('lib.title')}</h3>
           <button className="btn small" onClick={() => ui.setLibraryOpen(false)}>
-            Закрыть
+            {t('modal.close')}
           </button>
         </div>
 
         <div className="field">
-          <label>Сохранить текущее изделие</label>
+          <label>{t('lib.saveCurrent')}</label>
           <div style={{ display: 'flex', gap: 6 }}>
             <input
               type="text"
               value={name}
-              placeholder="Название (например, Стеллаж 3×3)"
+              placeholder={t('lib.namePlaceholder')}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') save();
               }}
             />
             <button className="btn primary" onClick={save} disabled={ui.libraryLoading}>
-              Сохранить
+              {t('lib.save')}
             </button>
           </div>
         </div>
 
         {ui.libraryError && <p className="error">{ui.libraryError}</p>}
-        {ui.libraryLoading && <p className="hint">Загрузка…</p>}
+        {ui.libraryLoading && <p className="hint">{t('lib.loading')}</p>}
 
         <div className="divider" />
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8 }}>
-          <label style={{ margin: 0 }}>Сохранённые изделия</label>
+          <label style={{ margin: 0 }}>{t('lib.savedItems')}</label>
           <span style={{ flex: 1 }} />
-          <button className="btn small" onClick={exportFile} title="Скачать всю библиотеку JSON-файлом">
-            Экспорт в файл
+          <button className="btn small" onClick={exportFile} title={t('lib.exportTitle')}>
+            {t('lib.export')}
           </button>
           <button
             className="btn small"
             onClick={() => importRef.current?.click()}
-            title="Добавить изделия из файла (каждому — новый id)"
+            title={t('lib.importTitle')}
           >
-            Импорт из файла
+            {t('lib.import')}
           </button>
           <input
             ref={importRef}
@@ -219,7 +221,7 @@ export function LibraryModal() {
           />
         </div>
         {!ui.libraryLoading && ui.libraryItems.length === 0 && !ui.libraryError && (
-          <p className="hint">Пока пусто. Создайте изделие и сохраните его в библиотеку.</p>
+          <p className="hint">{t('lib.empty')}</p>
         )}
         <div className="library-list">
           {ui.libraryItems.map((item) => (
@@ -227,16 +229,16 @@ export function LibraryModal() {
               <div className="library-item-info">
                 <strong>{item.name}</strong>
                 <span className="hint">
-                  {fmtDate(item.createdAt)} · панелей: {Array.isArray(item.panels) ? item.panels.length : 0},
-                  крепежей: {Array.isArray(item.joints) ? item.joints.length : 0}
+                  {fmtDate(item.createdAt)} · {t('lib.panels', { n: Array.isArray(item.panels) ? item.panels.length : 0 })}
+                  , {t('lib.joints', { n: Array.isArray(item.joints) ? item.joints.length : 0 })}
                 </span>
               </div>
               <div style={{ display: 'flex', gap: 6 }}>
                 <button className="btn small" onClick={() => askLoad(item)}>
-                  Загрузить
+                  {t('lib.load')}
                 </button>
                 <button className="btn small danger" onClick={() => askDelete(item)}>
-                  Удалить
+                  {t('lib.delete')}
                 </button>
               </div>
             </div>

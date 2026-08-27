@@ -5,6 +5,7 @@ import { fitPose, VIEW_DIRS } from './cameraCommands';
 import { JOINT_DEFS } from '../engine/constants';
 import type { Joint, JointType, Panel } from '../engine/types';
 import type { AssemblyStep, GreenSlot } from '../engine/assembly';
+import { t } from '../i18n';
 
 /**
  * Клиентский рендер «кадров» PDF-инструкции: реальные .glb-модели крепежей
@@ -97,7 +98,7 @@ export async function renderAssemblyFrames(
   const jointMeshes: Record<string, THREE.Mesh> = {};
   for (const [id, j] of Object.entries(joints)) {
     const geo = jointGeos[j.type];
-    if (!geo) throw new Error(`модель крепежа ${j.type} не загрузилась`);
+    if (!geo) throw new Error(t('frame.geoMissing', { type: j.type }));
     const m = new THREE.Mesh(geo, baseJointMat.clone());
     m.position.set(j.position.x, j.position.y, j.position.z);
     m.quaternion.set(j.rotation.x, j.rotation.y, j.rotation.z, j.rotation.w);

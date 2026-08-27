@@ -2,6 +2,7 @@ import type { Joint, JointType, Panel } from './types';
 import { JOINT_DEFS } from './constants';
 import { panelAxes } from './panelGeometry';
 import { dot } from './math';
+import type { I18nKey } from '../i18n';
 
 /**
  * Пошаговая сборка «как у мебельщика»: слои горизонтальных полок снизу вверх,
@@ -24,6 +25,9 @@ export interface AssemblyStep {
   step: number;
   kind: AssemblyStepKind;
   text: string;
+  /** ключ перевода (en); text остаётся русским для тестов и PDF-фолбэка */
+  textKey: I18nKey | null;
+  params?: Record<string, string | number>;
   newPanels: string[];
   /** крепежи, подсвечиваемые оранжевым на этом шаге */
   newJoints: string[];
@@ -133,10 +137,14 @@ export function buildAssembly(
       const newJoints = [...involved];
 
       let text = `Установите панель ${s.id} (${sizeOf(s)}).`;
+      let textKey: I18nKey = 'asmStep.install';
+      const params: Record<string, string> = { id: s.id, size: sizeOf(s) };
       if (newJoints.length) {
         text += ` Крепежи шага: ${newJoints.join(', ')} (оранжевые).`;
+        textKey = 'asmStep.installJoints';
+        params.joints = newJoints.join(', ');
       }
-      steps.push({ kind: 'panel', text, newPanels: [s.id], newJoints, greenSlots: [] });
+      steps.push({ kind: 'panel', text, textKey, params, newPanels: [s.id], newJoints, greenSlots: [] });
     }
 
     // группа вертикалей, стоящих на этом ярусе
@@ -152,6 +160,8 @@ export function buildAssembly(
       steps.push({
         kind: 'group',
         text: `Вставьте вертикальные панели ${ids.join(', ')} в свободные пазы крепежей — зелёные маркеры.`,
+        textKey: 'asmStep.insertGroup',
+        params: { ids: ids.join(', ') },
         newPanels: ids,
         newJoints: [],
         greenSlots: green,
@@ -167,6 +177,8 @@ export function buildAssembly(
     steps.push({
       kind: 'panel',
       text: `Установите панель ${pid} (${sizeOf(p)}).`,
+      textKey: 'asmStep.install',
+      params: { id: pid, size: sizeOf(p) },
       newPanels: [pid],
       newJoints: [],
       greenSlots: [],

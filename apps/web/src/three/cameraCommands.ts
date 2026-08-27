@@ -10,11 +10,12 @@ import type { CameraCommand } from './viewportState';
 
 const MARGIN = 1.25;
 
-/** направления видов: изо — как стартовая камера; сверху/спереди — лёгкий наклон против вырождения OrbitControls */
-export const VIEW_DIRS: Record<'iso' | 'top' | 'front', THREE.Vector3> = {
+/** направления видов: изо — как стартовая камера; сверху/спереди/сбоку — лёгкий наклон против вырождения OrbitControls */
+export const VIEW_DIRS: Record<'iso' | 'top' | 'front' | 'side', THREE.Vector3> = {
   iso: new THREE.Vector3(1400, 1100, -1400).normalize(),
   top: new THREE.Vector3(0, 6, -1).normalize(),
   front: new THREE.Vector3(0, 0.35, -1).normalize(),
+  side: new THREE.Vector3(1, 0.35, 0).normalize(),
 };
 
 /** рамка «пустой сцены» — чтобы команда всегда давала разумный кадр */
