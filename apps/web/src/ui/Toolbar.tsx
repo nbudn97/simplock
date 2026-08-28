@@ -143,7 +143,7 @@ export function Toolbar() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'инструкция-по-сборке.pdf';
+      a.download = getLang() === 'en' ? 'assembly-instructions.pdf' : 'инструкция-по-сборке.pdf';
       a.click();
       URL.revokeObjectURL(url);
       setMessage(t('toolbar.pdfOk'));
@@ -313,7 +313,7 @@ export function Toolbar() {
         <button
           className="btn icon"
           onClick={() => useUi.getState().setShortcutsOpen(true)}
-          title="Горячие клавиши (? или F1)"
+          title={t('toolbar.shortcuts')}
         >
           ?
         </button>

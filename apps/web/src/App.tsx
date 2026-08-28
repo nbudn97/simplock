@@ -7,7 +7,11 @@ import { CutlistModal, InstructionsModal, ConfirmModal, ShortcutsModal } from '.
 import { LibraryModal } from './ui/LibraryModal';
 import { useScene } from './store/sceneStore';
 import { useUi } from './store/uiStore';
-import { useT } from './i18n';
+import { t, useT } from './i18n';
+
+// module-level t для обработчиков вне React-рендера: читает язык из стора в
+// момент вызова (замыкание useEffect с [] не должно держать устаревший словарь)
+const tI18n = t;
 
 // Three.js/R3F (~1 МБ) грузится асинхронно: UI отрисовывается сразу
 const Viewport = lazy(() => import('./three/Viewport').then((m) => ({ default: m.Viewport })));
@@ -99,15 +103,17 @@ export default function App() {
         e.preventDefault();
         const sel = s.selection;
         if (!sel) return;
-        const label = sel.type === 'panel' ? `панель ${sel.id}` : `крепеж ${sel.id}`;
         useUi.getState().askConfirm(
-          'Удаление',
-          `Удалить ${label}? Это действие можно отменить (Ctrl+Z).`,
+          tI18n('insp.deleteTitle'),
+          sel.type === 'panel'
+            ? tI18n('insp.deleteText', { id: sel.id })
+            : tI18n('insp.deleteJointText', { id: sel.id, type: s.joints[sel.id]?.type ?? '' }),
           () => {
             const st = useScene.getState();
             if (sel.type === 'panel') st.removePanel(sel.id);
             else st.removeJoint(sel.id);
           },
+          tI18n('modal.delete'),
         );
         return;
       }

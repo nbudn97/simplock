@@ -1221,3 +1221,74 @@ X/Y/Z (`PivotControls` из drei, контролируемый `matrix` + `autoT
 Проверено: `npm run typecheck`, `npm test` (196), `npm run build` — зелёные;
 вживую: переключение темы (включая инпуты), табы с автопереключением на
 «Объект», состав тулбара.
+
+---
+
+## 54. Подготовка к публикации на GitHub (лицензия, атрибуты, фикс кнопки демо)
+
+| Файл | Что |
+|---|---|
+| `LICENSE` (новый) | Полный текст GPL-3.0 |
+| `.gitattributes` (новый) | `* text=auto` (нормализация CRLF) + бинарные типы: png/jpg/pdf/glb/ai/cdr |
+| `package.json`, `apps/web/package.json` | Поле `license: GPL-3.0-only` |
+| `README.md` | Секция «Лицензия» |
+| `apps/web/src/styles.css`, `ui/Catalog.tsx` | Фикс переполнения подписи кнопки демо (длинный title не разрывал кнопку) |
+
+---
+
+## 55. Отделение кода от данных: полиграфия и живая база изделий вне репозитория
+
+| Файл | Что |
+|---|---|
+| `apps/simple/` | Исходники печати (`.ai`, `.cdr`, PDF-визитки, ~19.5 МБ) вынесены в `../brand/` — в git остались только лёгкие SVG/PNG логотипа, которые использует веб |
+| `models/` (корень) | Удалён: GLB-модели крепежей живут в единственной копии `apps/web/public/models/`, `engine/models.test.ts` читает их оттуда же |
+| `apps/backend/data/library.json` → `library.seed.json` | В git только стартовый набор; живая база создаётся при первом сохранении и игнорируется. Путь к seed выводится из `LIBRARY_FILE` в момент вызова — существующие тесты с monkeypatch не потребовали правок |
+| `.gitignore` | Живая база и выгрузки приложения в корне (скриншоты, PDF-инструкции) |
+| `README.md` | Раздел «Что в репозитории, а что подтягивается» |
+
+---
+
+## 56. i18n RU/EN, DXF-экспорт раскроя, вид «Сбоку», порт 5174, ErrorBoundary
+
+### 56.1 Интернационализация (весь интерфейс + PDF/SVG/DXF)
+
+| Файл | Что |
+|---|---|
+| `i18n.ts` (новый) | Типизированный словарь `I18nKey` (98 ключей × 2 языка, полнота проверена скриптом: EN ⊇ RU), интерполяция `{name}`, `t()`/`useT()` для компонентов, `tr()` для готовых русских строк движка (обратный словарь), `issueText`/`stepText` — перевод с ключом+параметрами |
+| `store/uiStore.ts` | `lang: 'ru' \| 'en'`, persist `ui-lang`; `setLang` обновляет `document.lang` и title вкладки; язык применяется до первого рендера (main.tsx) |
+| Все компоненты UI | Тексты переведены на `t()`: тулбар, каталог, инспектор, правое окно (табы), библиотека, модалки (включая шпаргалку — отдельные RU/EN таблицы), сцена (пустое состояние, баннеры, подписи кнопок камеры) |
+| `engine/validation.ts`, `engine/assembly.ts` | Сообщения несут `messageKey`/`textKey` + `params`; `WarningsPanel`/`AssemblyPanel`/PDF-шаги переводят через них |
+| `apps/backend/app/svg_out.py` | Подпись листа «Лист N (2800×2070 мм)» / «Sheet N (2800×2070 mm)» по `lang` из запроса |
+| `apps/backend/app/pdf_out.py` | Словари `PDF_LABELS_RU/EN`: титул, колонтитулы, спецификация, легенды, «Шаг i из N»; `build_pdf(..., lang)` |
+| `apps/web/src/ui/Toolbar.tsx` | Кнопка RU/EN в тулбаре; `lang` шлётся в `/cutlist` и `/instructions` |
+| `apps/backend/app/main.py` | `lang` в `CutlistRequest`/`InstructionsRequest` (default "ru") |
+
+### 56.2 DXF-экспорт карты кроя
+
+| Файл | Что |
+|---|---|
+| `apps/backend/app/dxf_out.py` (новый) | Ручной DXF R12 (без библиотек): секции HEADER/TABLES/ENTITIES, слои SHEET/PANELS/CUTS/LABELS, контуры листов и деталей с учётом керфа (CUTS = контур реза), подписи id и размеров; Y зеркалится (rectpack/SVG считают от левого верхнего угла) |
+| `apps/backend/app/main.py` | `GET/POST /api/v1/cutlist?format=dxf` → `application/dxf`, attachment `simplock-cutlist.dxf` |
+| `apps/backend/tests/test_dxf.py` (новый) | 4 теста: EN-подпись SVG, структура DXF (заголовок, слои, детали, размеры), зеркалирование Y, эндпоинт |
+| `ui/Modals.tsx` | Кнопка «DXF для ЧПУ» в модалке раскладки |
+
+### 56.3 Вид «Сбоку» вместо «Всё»
+
+| Файл | Что |
+|---|---|
+| `three/cameraCommands.ts` | `VIEW_DIRS`: `side` (вдоль Z, против вырождения OrbitControls) вместо `all` |
+| `three/Viewport.tsx` | Кнопка «Сбоку» вместо «Всё» |
+| `three/cameraCommands.test.ts` | Тесты обновлены |
+
+### 56.4 Инфраструктура
+
+| Файл | Что |
+|---|---|
+| `vite.config.ts` | Порт `5174` + `strictPort` (5173 занят другим проектом); CORS бэкенда расширен на `localhost:5173–5179` |
+| `App.tsx` | `ErrorBoundary` (страховка от «белого экрана»: сообщение + стек + кнопка перезагрузки) |
+| `ui/Modals.tsx` | Фикс порядка хуков в `ConfirmModal` (ранний return после всех хуков) |
+| `sceneStore.ts` | Хоткей-подтверждение удаления и остальные тексты движка — через `t()` |
+| `apps/backend/tests/` | 20 passed |
+
+Проверено: `npm run typecheck`, `npm test` (196), `npm run build`,
+`python -m pytest tests` (20) — зелёные.
