@@ -1,5 +1,10 @@
 # 3D-конструктор модульной мебели
 
+[![CI](https://github.com/nbudn97/simplock/actions/workflows/ci.yml/badge.svg)](https://github.com/nbudn97/simplock/actions/workflows/ci.yml)
+[![Pages](https://github.com/nbudn97/simplock/actions/workflows/pages.yml/badge.svg)](https://nbudn97.github.io/simplock/)
+
+Демо (GitHub Pages): **https://nbudn97.github.io/simplock/** — фронтенд без бэкенда (раскладка/PDF/библиотека требуют локального FastAPI).
+
 Веб-приложение по `ARCHITECTURE_PLAN.md`: проектирование модульной мебели из панелей (16 мм) и крепежей L/T/X, расчёт стоимости, карта кроя, инструкция по сборке.
 
 ## Стек
