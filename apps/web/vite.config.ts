@@ -2,6 +2,10 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
+  // GitHub Pages публикует сайт по под-пути https://nbudn97.github.io/simplock/:
+  // сборка для Pages идёт с VITE_BASE=/simplock/ (workflow pages.yml),
+  // локальный dev/build — с базовым '/' по умолчанию
+  base: (process.env.VITE_BASE as string | undefined) ?? '/',
   plugins: [react()],
   build: {
     // сам three.js в minify ~780 кБ — чанк намеренный (ленивый, кэшируемый),
