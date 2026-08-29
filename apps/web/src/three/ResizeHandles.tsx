@@ -40,8 +40,7 @@ interface DragRef {
   historyPushed: boolean;
 }
 
-const HANDLE_SIZE = 26;
-const HANDLE_THICK = 12;
+const HANDLE_SIZE = 26; // диаметр круглой ручки (мм)
 
 export function ResizeHandles() {
   const selection = useScene((s) => s.selection);
@@ -161,8 +160,9 @@ export function ResizeHandles() {
       panel.position.y + u.y * h.sx * halfL + v.y * h.sy * halfW,
       panel.position.z + u.z * h.sx * halfL + v.z * h.sy * halfW,
     );
-    // приподнимаем над поверхностью — иначе рейкаст попадает в панель, а не в ручку
-    return base.addScaledVector(n, HANDLE_THICK / 2);
+    // приподнимаем над поверхностью ровно на радиус — сфера касается панели
+    // нижней точкой (иначе рейкаст попадает в панель, а не в ручку)
+    return base.addScaledVector(n, HANDLE_SIZE / 2);
   };
 
   return (
@@ -180,7 +180,7 @@ export function ResizeHandles() {
           onPointerOut={() => setHoverIdx(null)}
           onPointerDown={(e) => onDown(e, h)}
         >
-          <boxGeometry args={[HANDLE_SIZE, HANDLE_THICK, HANDLE_SIZE]} />
+          <sphereGeometry args={[HANDLE_SIZE / 2, 24, 16]} />
           <meshBasicMaterial
             color={hoverIdx === i ? '#ffb347' : '#ef7f1a'}
             transparent
