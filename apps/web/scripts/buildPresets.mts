@@ -225,6 +225,8 @@ const PRESETS: (() => ReturnType<typeof finish>)[] = [
   buildBed,
   () => buildCase('ТВ-тумба', 1600, 400, 448, 0),
   () => buildCase('Шкаф', 800, 550, 470, 3),
+  () => buildCase('Комод', 900, 450, 340, 2),
+  () => buildCase('Прикроватная тумба', 450, 400, 300, 1),
 ];
 
 console.log('Генерация пресетов:');

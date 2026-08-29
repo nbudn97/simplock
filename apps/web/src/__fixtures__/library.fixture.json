@@ -15815,7 +15815,7 @@
     "createdAt": "2026-08-25T08:57:06"
   },
   {
-    "id": "7534757c",
+    "id": "11d48a80",
     "name": "Стол письменный",
     "description": "Пресет 1246×620×750 мм",
     "panels": [
@@ -16170,10 +16170,10 @@
         "edgeT": 680
       }
     ],
-    "createdAt": "2026-08-25T21:29:40"
+    "createdAt": "2026-08-29T15:15:59"
   },
   {
-    "id": "1b50b721",
+    "id": "8b0fe0ec",
     "name": "Журнальный столик",
     "description": "Пресет 1046×640×450 мм",
     "panels": [
@@ -16683,10 +16683,10 @@
         "edgeT": 47.00000000000006
       }
     ],
-    "createdAt": "2026-08-25T21:29:40"
+    "createdAt": "2026-08-29T15:15:59"
   },
   {
-    "id": "81ddafdf",
+    "id": "3e5f8949",
     "name": "Кровать 1400×2000",
     "description": "Пресет 2046×1446×800 мм",
     "panels": [
@@ -17060,10 +17060,10 @@
         "edgeT": 1700
       }
     ],
-    "createdAt": "2026-08-25T21:29:40"
+    "createdAt": "2026-08-29T15:15:59"
   },
   {
-    "id": "f27d7cd1",
+    "id": "db1358dc",
     "name": "ТВ-тумба",
     "description": "Пресет 1646×400×494 мм",
     "panels": [
@@ -17418,10 +17418,10 @@
         "edgeT": 340
       }
     ],
-    "createdAt": "2026-08-25T21:29:40"
+    "createdAt": "2026-08-29T15:15:59"
   },
   {
-    "id": "7f2c8e19",
+    "id": "937e0cec",
     "name": "Шкаф",
     "description": "Пресет 846×550×2016 мм",
     "panels": [
@@ -18439,6 +18439,1385 @@
         "edgeT": 467.5
       }
     ],
-    "createdAt": "2026-08-25T21:29:40"
+    "createdAt": "2026-08-29T15:15:59"
+  },
+  {
+    "id": "dca7bd29",
+    "name": "Комод",
+    "description": "Пресет 946×450×1126 мм",
+    "panels": [
+      {
+        "id": "p88",
+        "actual": {
+          "length": 900,
+          "width": 450
+        },
+        "thickness": 16,
+        "position": {
+          "x": 0,
+          "y": 8,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0.7071067811865475,
+          "y": 0,
+          "z": 0,
+          "w": 0.7071067811865476
+        }
+      },
+      {
+        "id": "p91",
+        "actual": {
+          "length": 340,
+          "width": 450
+        },
+        "thickness": 16,
+        "position": {
+          "x": 465,
+          "y": 192.99999999999997,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5,
+          "w": 0.5
+        }
+      },
+      {
+        "id": "p94",
+        "actual": {
+          "length": 340,
+          "width": 450
+        },
+        "thickness": 16,
+        "position": {
+          "x": -465,
+          "y": 193.00000000000003,
+          "z": 0
+        },
+        "rotation": {
+          "x": -0.5,
+          "y": -0.5,
+          "z": 0.5,
+          "w": 0.5
+        }
+      },
+      {
+        "id": "p99",
+        "actual": {
+          "length": 900,
+          "width": 450
+        },
+        "thickness": 16,
+        "position": {
+          "x": 0,
+          "y": 378,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": -0.7071067811865475,
+          "z": 0.7071067811865476,
+          "w": 0
+        }
+      },
+      {
+        "id": "p100",
+        "actual": {
+          "length": 340,
+          "width": 450
+        },
+        "thickness": 16,
+        "position": {
+          "x": 465,
+          "y": 563,
+          "z": 0
+        },
+        "rotation": {
+          "x": -0.5,
+          "y": -0.5,
+          "z": 0.5,
+          "w": 0.5
+        }
+      },
+      {
+        "id": "p101",
+        "actual": {
+          "length": 340,
+          "width": 450
+        },
+        "thickness": 16,
+        "position": {
+          "x": -465,
+          "y": 563,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5,
+          "w": 0.5
+        }
+      },
+      {
+        "id": "p106",
+        "actual": {
+          "length": 900,
+          "width": 450
+        },
+        "thickness": 16,
+        "position": {
+          "x": 0,
+          "y": 748,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": -0.7071067811865475,
+          "z": 0.7071067811865476,
+          "w": 0
+        }
+      },
+      {
+        "id": "p107",
+        "actual": {
+          "length": 340,
+          "width": 450
+        },
+        "thickness": 16,
+        "position": {
+          "x": 465,
+          "y": 933,
+          "z": 0
+        },
+        "rotation": {
+          "x": -0.5,
+          "y": -0.5,
+          "z": 0.5,
+          "w": 0.5
+        }
+      },
+      {
+        "id": "p108",
+        "actual": {
+          "length": 340,
+          "width": 450
+        },
+        "thickness": 16,
+        "position": {
+          "x": -465,
+          "y": 933,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5,
+          "w": 0.5
+        }
+      },
+      {
+        "id": "p113",
+        "actual": {
+          "length": 900,
+          "width": 450
+        },
+        "thickness": 16,
+        "position": {
+          "x": 0,
+          "y": 1118,
+          "z": 0
+        },
+        "rotation": {
+          "x": -7.850462293418875e-17,
+          "y": 0.7071067811865475,
+          "z": 0.7071067811865476,
+          "w": -7.850462293418875e-17
+        }
+      }
+    ],
+    "joints": [
+      {
+        "id": "j89",
+        "type": "L",
+        "position": {
+          "x": 481,
+          "y": 57.999999999999964,
+          "z": -170
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 1,
+          "w": 0
+        },
+        "plane": "XZ",
+        "hostEdgeKey": "p88:e1",
+        "slots": {
+          "A": {
+            "id": "A",
+            "occupiedBy": {
+              "panelId": "p88",
+              "edge": 1
+            }
+          },
+          "B": {
+            "id": "B",
+            "occupiedBy": {
+              "panelId": "p91",
+              "edge": 3
+            }
+          }
+        },
+        "edgeT": 67.5
+      },
+      {
+        "id": "j90",
+        "type": "L",
+        "position": {
+          "x": 481,
+          "y": 58.000000000000036,
+          "z": 145
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 1,
+          "w": 0
+        },
+        "plane": "XZ",
+        "hostEdgeKey": "p88:e1",
+        "slots": {
+          "A": {
+            "id": "A",
+            "occupiedBy": {
+              "panelId": "p88",
+              "edge": 1
+            }
+          },
+          "B": {
+            "id": "B",
+            "occupiedBy": {
+              "panelId": "p91",
+              "edge": 3
+            }
+          }
+        },
+        "edgeT": 382.5
+      },
+      {
+        "id": "j92",
+        "type": "L",
+        "position": {
+          "x": -481,
+          "y": 58.000000000000036,
+          "z": 170
+        },
+        "rotation": {
+          "x": 1,
+          "y": 0,
+          "z": 0,
+          "w": 0
+        },
+        "plane": "XZ",
+        "hostEdgeKey": "p88:e3",
+        "slots": {
+          "A": {
+            "id": "A",
+            "occupiedBy": {
+              "panelId": "p88",
+              "edge": 3
+            }
+          },
+          "B": {
+            "id": "B",
+            "occupiedBy": {
+              "panelId": "p94",
+              "edge": 3
+            }
+          }
+        },
+        "edgeT": 67.5
+      },
+      {
+        "id": "j93",
+        "type": "L",
+        "position": {
+          "x": -481,
+          "y": 57.999999999999964,
+          "z": -145
+        },
+        "rotation": {
+          "x": 1,
+          "y": 0,
+          "z": 0,
+          "w": 0
+        },
+        "plane": "XZ",
+        "hostEdgeKey": "p88:e3",
+        "slots": {
+          "A": {
+            "id": "A",
+            "occupiedBy": {
+              "panelId": "p88",
+              "edge": 3
+            }
+          },
+          "B": {
+            "id": "B",
+            "occupiedBy": {
+              "panelId": "p94",
+              "edge": 3
+            }
+          }
+        },
+        "edgeT": 382.5
+      },
+      {
+        "id": "j95",
+        "type": "T",
+        "position": {
+          "x": 481,
+          "y": 328,
+          "z": -145
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1,
+          "z": 0,
+          "w": 0
+        },
+        "plane": "YZ",
+        "hostEdgeKey": "p91:e1",
+        "slots": {
+          "L": {
+            "id": "L",
+            "occupiedBy": {
+              "panelId": "p91",
+              "edge": 1
+            }
+          },
+          "R": {
+            "id": "R",
+            "occupiedBy": {
+              "panelId": "p100",
+              "edge": 3
+            }
+          },
+          "S": {
+            "id": "S",
+            "occupiedBy": {
+              "panelId": "p99",
+              "edge": 3
+            }
+          }
+        },
+        "edgeT": 67.5
+      },
+      {
+        "id": "j96",
+        "type": "T",
+        "position": {
+          "x": 481,
+          "y": 328,
+          "z": 170
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1,
+          "z": 0,
+          "w": 0
+        },
+        "plane": "YZ",
+        "hostEdgeKey": "p91:e1",
+        "slots": {
+          "L": {
+            "id": "L",
+            "occupiedBy": {
+              "panelId": "p91",
+              "edge": 1
+            }
+          },
+          "R": {
+            "id": "R",
+            "occupiedBy": {
+              "panelId": "p100",
+              "edge": 3
+            }
+          },
+          "S": {
+            "id": "S",
+            "occupiedBy": {
+              "panelId": "p99",
+              "edge": 3
+            }
+          }
+        },
+        "edgeT": 382.5
+      },
+      {
+        "id": "j97",
+        "type": "T",
+        "position": {
+          "x": -481,
+          "y": 328,
+          "z": 145
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "w": 1
+        },
+        "plane": "YZ",
+        "hostEdgeKey": "p94:e1",
+        "slots": {
+          "L": {
+            "id": "L",
+            "occupiedBy": {
+              "panelId": "p94",
+              "edge": 1
+            }
+          },
+          "R": {
+            "id": "R",
+            "occupiedBy": {
+              "panelId": "p101",
+              "edge": 3
+            }
+          },
+          "S": {
+            "id": "S",
+            "occupiedBy": {
+              "panelId": "p99",
+              "edge": 1
+            }
+          }
+        },
+        "edgeT": 67.5
+      },
+      {
+        "id": "j98",
+        "type": "T",
+        "position": {
+          "x": -481,
+          "y": 328,
+          "z": -170
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "w": 1
+        },
+        "plane": "YZ",
+        "hostEdgeKey": "p94:e1",
+        "slots": {
+          "L": {
+            "id": "L",
+            "occupiedBy": {
+              "panelId": "p94",
+              "edge": 1
+            }
+          },
+          "R": {
+            "id": "R",
+            "occupiedBy": {
+              "panelId": "p101",
+              "edge": 3
+            }
+          },
+          "S": {
+            "id": "S",
+            "occupiedBy": {
+              "panelId": "p99",
+              "edge": 1
+            }
+          }
+        },
+        "edgeT": 382.5
+      },
+      {
+        "id": "j102",
+        "type": "T",
+        "position": {
+          "x": 481,
+          "y": 698,
+          "z": 170
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1,
+          "z": 0,
+          "w": 0
+        },
+        "plane": "YZ",
+        "hostEdgeKey": "p100:e1",
+        "slots": {
+          "L": {
+            "id": "L",
+            "occupiedBy": {
+              "panelId": "p100",
+              "edge": 1
+            }
+          },
+          "R": {
+            "id": "R",
+            "occupiedBy": {
+              "panelId": "p107",
+              "edge": 3
+            }
+          },
+          "S": {
+            "id": "S",
+            "occupiedBy": {
+              "panelId": "p106",
+              "edge": 3
+            }
+          }
+        },
+        "edgeT": 67.5
+      },
+      {
+        "id": "j103",
+        "type": "T",
+        "position": {
+          "x": 481,
+          "y": 698,
+          "z": -145
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1,
+          "z": 0,
+          "w": 0
+        },
+        "plane": "YZ",
+        "hostEdgeKey": "p100:e1",
+        "slots": {
+          "L": {
+            "id": "L",
+            "occupiedBy": {
+              "panelId": "p100",
+              "edge": 1
+            }
+          },
+          "R": {
+            "id": "R",
+            "occupiedBy": {
+              "panelId": "p107",
+              "edge": 3
+            }
+          },
+          "S": {
+            "id": "S",
+            "occupiedBy": {
+              "panelId": "p106",
+              "edge": 3
+            }
+          }
+        },
+        "edgeT": 382.5
+      },
+      {
+        "id": "j104",
+        "type": "T",
+        "position": {
+          "x": -481,
+          "y": 698,
+          "z": -170
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "w": 1
+        },
+        "plane": "YZ",
+        "hostEdgeKey": "p101:e1",
+        "slots": {
+          "L": {
+            "id": "L",
+            "occupiedBy": {
+              "panelId": "p101",
+              "edge": 1
+            }
+          },
+          "R": {
+            "id": "R",
+            "occupiedBy": {
+              "panelId": "p108",
+              "edge": 3
+            }
+          },
+          "S": {
+            "id": "S",
+            "occupiedBy": {
+              "panelId": "p106",
+              "edge": 1
+            }
+          }
+        },
+        "edgeT": 67.5
+      },
+      {
+        "id": "j105",
+        "type": "T",
+        "position": {
+          "x": -481,
+          "y": 698,
+          "z": 145
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "w": 1
+        },
+        "plane": "YZ",
+        "hostEdgeKey": "p101:e1",
+        "slots": {
+          "L": {
+            "id": "L",
+            "occupiedBy": {
+              "panelId": "p101",
+              "edge": 1
+            }
+          },
+          "R": {
+            "id": "R",
+            "occupiedBy": {
+              "panelId": "p108",
+              "edge": 3
+            }
+          },
+          "S": {
+            "id": "S",
+            "occupiedBy": {
+              "panelId": "p106",
+              "edge": 1
+            }
+          }
+        },
+        "edgeT": 382.5
+      },
+      {
+        "id": "j109",
+        "type": "L",
+        "position": {
+          "x": 415,
+          "y": 1134,
+          "z": 145
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": -0.7071067811865475,
+          "w": 0.7071067811865476
+        },
+        "plane": "YZ",
+        "hostEdgeKey": "p107:e1",
+        "slots": {
+          "A": {
+            "id": "A",
+            "occupiedBy": {
+              "panelId": "p107",
+              "edge": 1
+            }
+          },
+          "B": {
+            "id": "B",
+            "occupiedBy": {
+              "panelId": "p113",
+              "edge": 3
+            }
+          }
+        },
+        "edgeT": 67.5
+      },
+      {
+        "id": "j110",
+        "type": "L",
+        "position": {
+          "x": 415,
+          "y": 1134,
+          "z": -170
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": -0.7071067811865475,
+          "w": 0.7071067811865476
+        },
+        "plane": "YZ",
+        "hostEdgeKey": "p107:e1",
+        "slots": {
+          "A": {
+            "id": "A",
+            "occupiedBy": {
+              "panelId": "p107",
+              "edge": 1
+            }
+          },
+          "B": {
+            "id": "B",
+            "occupiedBy": {
+              "panelId": "p113",
+              "edge": 3
+            }
+          }
+        },
+        "edgeT": 382.5
+      },
+      {
+        "id": "j111",
+        "type": "L",
+        "position": {
+          "x": -415,
+          "y": 1134,
+          "z": -145
+        },
+        "rotation": {
+          "x": -0.7071067811865475,
+          "y": 0.7071067811865476,
+          "z": 0,
+          "w": 0
+        },
+        "plane": "YZ",
+        "hostEdgeKey": "p108:e1",
+        "slots": {
+          "A": {
+            "id": "A",
+            "occupiedBy": {
+              "panelId": "p108",
+              "edge": 1
+            }
+          },
+          "B": {
+            "id": "B",
+            "occupiedBy": {
+              "panelId": "p113",
+              "edge": 1
+            }
+          }
+        },
+        "edgeT": 67.5
+      },
+      {
+        "id": "j112",
+        "type": "L",
+        "position": {
+          "x": -415,
+          "y": 1134,
+          "z": 170
+        },
+        "rotation": {
+          "x": -0.7071067811865475,
+          "y": 0.7071067811865476,
+          "z": 0,
+          "w": 0
+        },
+        "plane": "YZ",
+        "hostEdgeKey": "p108:e1",
+        "slots": {
+          "A": {
+            "id": "A",
+            "occupiedBy": {
+              "panelId": "p108",
+              "edge": 1
+            }
+          },
+          "B": {
+            "id": "B",
+            "occupiedBy": {
+              "panelId": "p113",
+              "edge": 1
+            }
+          }
+        },
+        "edgeT": 382.5
+      }
+    ],
+    "createdAt": "2026-08-29T15:15:59"
+  },
+  {
+    "id": "213a44dd",
+    "name": "Прикроватная тумба",
+    "description": "Пресет 496×400×676 мм",
+    "panels": [
+      {
+        "id": "p114",
+        "actual": {
+          "length": 450,
+          "width": 400
+        },
+        "thickness": 16,
+        "position": {
+          "x": 0,
+          "y": 8,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0.7071067811865475,
+          "y": 0,
+          "z": 0,
+          "w": 0.7071067811865476
+        }
+      },
+      {
+        "id": "p117",
+        "actual": {
+          "length": 300,
+          "width": 400
+        },
+        "thickness": 16,
+        "position": {
+          "x": 240,
+          "y": 172.99999999999997,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5,
+          "w": 0.5
+        }
+      },
+      {
+        "id": "p120",
+        "actual": {
+          "length": 300,
+          "width": 400
+        },
+        "thickness": 16,
+        "position": {
+          "x": -240,
+          "y": 173.00000000000003,
+          "z": 0
+        },
+        "rotation": {
+          "x": -0.5,
+          "y": -0.5,
+          "z": 0.5,
+          "w": 0.5
+        }
+      },
+      {
+        "id": "p125",
+        "actual": {
+          "length": 450,
+          "width": 400
+        },
+        "thickness": 16,
+        "position": {
+          "x": 0,
+          "y": 338,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": -0.7071067811865475,
+          "z": 0.7071067811865476,
+          "w": 0
+        }
+      },
+      {
+        "id": "p126",
+        "actual": {
+          "length": 300,
+          "width": 400
+        },
+        "thickness": 16,
+        "position": {
+          "x": 240,
+          "y": 503,
+          "z": 0
+        },
+        "rotation": {
+          "x": -0.5,
+          "y": -0.5,
+          "z": 0.5,
+          "w": 0.5
+        }
+      },
+      {
+        "id": "p127",
+        "actual": {
+          "length": 300,
+          "width": 400
+        },
+        "thickness": 16,
+        "position": {
+          "x": -240,
+          "y": 503,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5,
+          "w": 0.5
+        }
+      },
+      {
+        "id": "p132",
+        "actual": {
+          "length": 450,
+          "width": 400
+        },
+        "thickness": 16,
+        "position": {
+          "x": 0,
+          "y": 668,
+          "z": 0
+        },
+        "rotation": {
+          "x": -7.850462293418875e-17,
+          "y": 0.7071067811865475,
+          "z": 0.7071067811865476,
+          "w": -7.850462293418875e-17
+        }
+      }
+    ],
+    "joints": [
+      {
+        "id": "j115",
+        "type": "L",
+        "position": {
+          "x": 256,
+          "y": 57.99999999999997,
+          "z": -152.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 1,
+          "w": 0
+        },
+        "plane": "XZ",
+        "hostEdgeKey": "p114:e1",
+        "slots": {
+          "A": {
+            "id": "A",
+            "occupiedBy": {
+              "panelId": "p114",
+              "edge": 1
+            }
+          },
+          "B": {
+            "id": "B",
+            "occupiedBy": {
+              "panelId": "p117",
+              "edge": 3
+            }
+          }
+        },
+        "edgeT": 60
+      },
+      {
+        "id": "j116",
+        "type": "L",
+        "position": {
+          "x": 256,
+          "y": 58.00000000000003,
+          "z": 127.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 1,
+          "w": 0
+        },
+        "plane": "XZ",
+        "hostEdgeKey": "p114:e1",
+        "slots": {
+          "A": {
+            "id": "A",
+            "occupiedBy": {
+              "panelId": "p114",
+              "edge": 1
+            }
+          },
+          "B": {
+            "id": "B",
+            "occupiedBy": {
+              "panelId": "p117",
+              "edge": 3
+            }
+          }
+        },
+        "edgeT": 340
+      },
+      {
+        "id": "j118",
+        "type": "L",
+        "position": {
+          "x": -256,
+          "y": 58.00000000000003,
+          "z": 152.5
+        },
+        "rotation": {
+          "x": 1,
+          "y": 0,
+          "z": 0,
+          "w": 0
+        },
+        "plane": "XZ",
+        "hostEdgeKey": "p114:e3",
+        "slots": {
+          "A": {
+            "id": "A",
+            "occupiedBy": {
+              "panelId": "p114",
+              "edge": 3
+            }
+          },
+          "B": {
+            "id": "B",
+            "occupiedBy": {
+              "panelId": "p120",
+              "edge": 3
+            }
+          }
+        },
+        "edgeT": 60
+      },
+      {
+        "id": "j119",
+        "type": "L",
+        "position": {
+          "x": -256,
+          "y": 57.99999999999997,
+          "z": -127.5
+        },
+        "rotation": {
+          "x": 1,
+          "y": 0,
+          "z": 0,
+          "w": 0
+        },
+        "plane": "XZ",
+        "hostEdgeKey": "p114:e3",
+        "slots": {
+          "A": {
+            "id": "A",
+            "occupiedBy": {
+              "panelId": "p114",
+              "edge": 3
+            }
+          },
+          "B": {
+            "id": "B",
+            "occupiedBy": {
+              "panelId": "p120",
+              "edge": 3
+            }
+          }
+        },
+        "edgeT": 340
+      },
+      {
+        "id": "j121",
+        "type": "T",
+        "position": {
+          "x": 256,
+          "y": 288,
+          "z": -127.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1,
+          "z": 0,
+          "w": 0
+        },
+        "plane": "YZ",
+        "hostEdgeKey": "p117:e1",
+        "slots": {
+          "L": {
+            "id": "L",
+            "occupiedBy": {
+              "panelId": "p117",
+              "edge": 1
+            }
+          },
+          "R": {
+            "id": "R",
+            "occupiedBy": {
+              "panelId": "p126",
+              "edge": 3
+            }
+          },
+          "S": {
+            "id": "S",
+            "occupiedBy": {
+              "panelId": "p125",
+              "edge": 3
+            }
+          }
+        },
+        "edgeT": 60
+      },
+      {
+        "id": "j122",
+        "type": "T",
+        "position": {
+          "x": 256,
+          "y": 288,
+          "z": 152.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1,
+          "z": 0,
+          "w": 0
+        },
+        "plane": "YZ",
+        "hostEdgeKey": "p117:e1",
+        "slots": {
+          "L": {
+            "id": "L",
+            "occupiedBy": {
+              "panelId": "p117",
+              "edge": 1
+            }
+          },
+          "R": {
+            "id": "R",
+            "occupiedBy": {
+              "panelId": "p126",
+              "edge": 3
+            }
+          },
+          "S": {
+            "id": "S",
+            "occupiedBy": {
+              "panelId": "p125",
+              "edge": 3
+            }
+          }
+        },
+        "edgeT": 340
+      },
+      {
+        "id": "j123",
+        "type": "T",
+        "position": {
+          "x": -256,
+          "y": 288,
+          "z": 127.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "w": 1
+        },
+        "plane": "YZ",
+        "hostEdgeKey": "p120:e1",
+        "slots": {
+          "L": {
+            "id": "L",
+            "occupiedBy": {
+              "panelId": "p120",
+              "edge": 1
+            }
+          },
+          "R": {
+            "id": "R",
+            "occupiedBy": {
+              "panelId": "p127",
+              "edge": 3
+            }
+          },
+          "S": {
+            "id": "S",
+            "occupiedBy": {
+              "panelId": "p125",
+              "edge": 1
+            }
+          }
+        },
+        "edgeT": 60
+      },
+      {
+        "id": "j124",
+        "type": "T",
+        "position": {
+          "x": -256,
+          "y": 288,
+          "z": -152.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "w": 1
+        },
+        "plane": "YZ",
+        "hostEdgeKey": "p120:e1",
+        "slots": {
+          "L": {
+            "id": "L",
+            "occupiedBy": {
+              "panelId": "p120",
+              "edge": 1
+            }
+          },
+          "R": {
+            "id": "R",
+            "occupiedBy": {
+              "panelId": "p127",
+              "edge": 3
+            }
+          },
+          "S": {
+            "id": "S",
+            "occupiedBy": {
+              "panelId": "p125",
+              "edge": 1
+            }
+          }
+        },
+        "edgeT": 340
+      },
+      {
+        "id": "j128",
+        "type": "L",
+        "position": {
+          "x": 190,
+          "y": 684,
+          "z": 127.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": -0.7071067811865475,
+          "w": 0.7071067811865476
+        },
+        "plane": "YZ",
+        "hostEdgeKey": "p126:e1",
+        "slots": {
+          "A": {
+            "id": "A",
+            "occupiedBy": {
+              "panelId": "p126",
+              "edge": 1
+            }
+          },
+          "B": {
+            "id": "B",
+            "occupiedBy": {
+              "panelId": "p132",
+              "edge": 3
+            }
+          }
+        },
+        "edgeT": 60
+      },
+      {
+        "id": "j129",
+        "type": "L",
+        "position": {
+          "x": 190,
+          "y": 684,
+          "z": -152.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": -0.7071067811865475,
+          "w": 0.7071067811865476
+        },
+        "plane": "YZ",
+        "hostEdgeKey": "p126:e1",
+        "slots": {
+          "A": {
+            "id": "A",
+            "occupiedBy": {
+              "panelId": "p126",
+              "edge": 1
+            }
+          },
+          "B": {
+            "id": "B",
+            "occupiedBy": {
+              "panelId": "p132",
+              "edge": 3
+            }
+          }
+        },
+        "edgeT": 340
+      },
+      {
+        "id": "j130",
+        "type": "L",
+        "position": {
+          "x": -190,
+          "y": 684,
+          "z": -127.5
+        },
+        "rotation": {
+          "x": -0.7071067811865475,
+          "y": 0.7071067811865476,
+          "z": 0,
+          "w": 0
+        },
+        "plane": "YZ",
+        "hostEdgeKey": "p127:e1",
+        "slots": {
+          "A": {
+            "id": "A",
+            "occupiedBy": {
+              "panelId": "p127",
+              "edge": 1
+            }
+          },
+          "B": {
+            "id": "B",
+            "occupiedBy": {
+              "panelId": "p132",
+              "edge": 1
+            }
+          }
+        },
+        "edgeT": 60
+      },
+      {
+        "id": "j131",
+        "type": "L",
+        "position": {
+          "x": -190,
+          "y": 684,
+          "z": 152.5
+        },
+        "rotation": {
+          "x": -0.7071067811865475,
+          "y": 0.7071067811865476,
+          "z": 0,
+          "w": 0
+        },
+        "plane": "YZ",
+        "hostEdgeKey": "p127:e1",
+        "slots": {
+          "A": {
+            "id": "A",
+            "occupiedBy": {
+              "panelId": "p127",
+              "edge": 1
+            }
+          },
+          "B": {
+            "id": "B",
+            "occupiedBy": {
+              "panelId": "p132",
+              "edge": 1
+            }
+          }
+        },
+        "edgeT": 340
+      }
+    ],
+    "createdAt": "2026-08-29T15:15:59"
   }
 ]
