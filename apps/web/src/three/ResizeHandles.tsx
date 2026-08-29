@@ -5,7 +5,6 @@ import type { ThreeEvent } from '@react-three/fiber';
 import { useScene } from '../store/sceneStore';
 import { useUi } from '../store/uiStore';
 import { panelAxes } from '../engine/panelGeometry';
-import { PANEL_THICKNESS } from '../engine/constants';
 
 // module-флаг по образцу isDragging()/isGizmoDragging() — глушение орбиты
 let resizeDragging = false;
@@ -161,10 +160,10 @@ export function ResizeHandles() {
       panel.position.y + u.y * h.sx * halfL + v.y * h.sy * halfW,
       panel.position.z + u.z * h.sx * halfL + v.z * h.sy * halfW,
     );
-    // центр шарика — на середине толщины панели (а не на верхней пласти):
-    // приподнимаем на PANEL_THICKNESS/2 = 8 мм; рейкаст в плоскость панели
-    // от формы ручки не зависит
-    return base.addScaledVector(n, PANEL_THICKNESS / 2);
+    // центр шарика — ровно на середине толщины панели (в её плоскости): сдвиг по
+    // нормали не нужен — у горизонтальных панелей из каталога n смотрит вниз,
+    // и приподнятие по n ставило шарик на нижнюю пласть (или утапливало в верх)
+    return base;
   };
 
   return (
