@@ -224,4 +224,68 @@ describe('Ресайз по мировым осям (задние стенки/�
     expect(st.panels['p229'].actual).toEqual({ length: 400, width: 400 });
     expect(st.panels['p160'].actual).toEqual({ length: 400, width: 400 });
   });
+
+  it('модель «Стеллаж_3х3_ЗС2»: щит нижнего яруса встаёт на упор полки, вышестоящие панели +100', () => {
+    const path = ['src/__fixtures__/library.fixture.json', '__fixtures__/library.fixture.json'].find(existsSync)!;
+    const lib = JSON.parse(readFileSync(path, 'utf-8')) as { name: string; panels: unknown[]; joints: unknown[] }[];
+    const item = lib.find((x) => x.name === 'Стеллаж_3х3_ЗС2');
+    if (!item) return;
+    const s = useScene.getState();
+    s.clearAll();
+    s.loadFromFile(item as never);
+    const before = Object.fromEntries(Object.entries(useScene.getState().panels).map(([id, p]) => [id, p.position.y]));
+    useScene.getState().resizePanel('p225', 400, 500);
+    const st = useScene.getState();
+    // щит 400×500: низ на упоре полки y=23 (центр 273), верх 523 — не «уходит вниз»
+    expect(st.panels['p225'].position.y).toBeCloseTo(273, 1);
+    expect(st.panels['p225'].position.y - st.panels['p225'].actual.width / 2).toBeCloseTo(23, 1);
+    expect(st.panels['p226'].position.y).toBeCloseTo(273, 1);
+    // стенки нижнего яруса: низ на упоре полок
+    for (const id of ['p143', 'p145', 'p149', 'p152']) {
+      expect(st.panels[id].position.y - st.panels[id].actual.length / 2).toBeCloseTo(23, 1);
+    }
+    // вышестоящие панели смещаются ровно на +100
+    for (const id of ['p165', 'p161', 'p159', 'p160', 'p162', 'p166', 'p191', 'p257', 'p256', 'p175', 'p173', 'p174', 'p228', 'p229']) {
+      expect(st.panels[id].position.y - before[id], id).toBeCloseTo(100, 0);
+    }
+    // нижние полки неподвижны
+    for (const id of ['p138', 'p144', 'p148']) {
+      expect(st.panels[id].position.y - before[id], id).toBeCloseTo(0, 1);
+      expect(st.panels[id].actual, id).toEqual({ length: 400, width: 400 });
+    }
+    // откат возвращает всё
+    useScene.getState().resizePanel('p225', 400, 400);
+    const back = useScene.getState();
+    expect(back.panels['p225'].position.y).toBeCloseTo(223, 1);
+    for (const id of ['p165', 'p160', 'p175', 'p174']) {
+      expect(back.panels[id].position.y - before[id], id).toBeCloseTo(0, 1);
+    }
+  });
+
+  it('модель «Стеллаж_3х3_ЗС2»: длина стенки p143 даёт ту же согласованную геометрию', () => {
+    const path = ['src/__fixtures__/library.fixture.json', '__fixtures__/library.fixture.json'].find(existsSync)!;
+    const lib = JSON.parse(readFileSync(path, 'utf-8')) as { name: string; panels: unknown[]; joints: unknown[] }[];
+    const item = lib.find((x) => x.name === 'Стеллаж_3х3_ЗС2');
+    if (!item) return;
+    const s = useScene.getState();
+    s.clearAll();
+    s.loadFromFile(item as never);
+    const before = Object.fromEntries(Object.entries(useScene.getState().panels).map(([id, p]) => [id, p.position.y]));
+    useScene.getState().resizePanel('p143', 500, 400); // длина стенки (Y) 400→500
+    const st = useScene.getState();
+    expect(st.panels['p143'].actual).toEqual({ length: 500, width: 400 });
+    expect(st.panels['p225'].actual).toEqual({ length: 400, width: 500 });
+    // щит и стенки нижнего яруса стоят низом на упоре полки
+    expect(st.panels['p225'].position.y - st.panels['p225'].actual.width / 2).toBeCloseTo(23, 1);
+    for (const id of ['p143', 'p145', 'p149', 'p152']) {
+      expect(st.panels[id].position.y - st.panels[id].actual.length / 2, id).toBeCloseTo(23, 1);
+    }
+    // вышестоящие панели +100, нижние полки неподвижны
+    for (const id of ['p165', 'p160', 'p257', 'p175', 'p174']) {
+      expect(st.panels[id].position.y - before[id], id).toBeCloseTo(100, 0);
+    }
+    for (const id of ['p138', 'p144', 'p148']) {
+      expect(st.panels[id].position.y - before[id], id).toBeCloseTo(0, 1);
+    }
+  });
 });

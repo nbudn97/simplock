@@ -1428,10 +1428,14 @@ function cascadePositions(
         if (isReverse(pid, j)) continue;
         // пересаживаем только тех гостей, кто сидел в пазу ДО ресайза
         if (wasSeated && !wasSeated.has(`${j.id}:${slotId}`)) continue;
-        // экстент зависит от типа захвата: торцем — длина, продольной кромкой — ширина
-        const seat = seatInSlot(j, slotId, slotGuestExtent(j, slotId, p), p.position);
-        if (!seat) continue;
         const cur = outPanels[pid];
+        // экстент зависит от типа захвата: торцем — длина, продольной кромкой — ширина
+        // alongRun — ТЕКУЩАЯ позиция (обновляется после каждого паза): иначе
+        // «скользящие» пазы (run ∥ вертикаль, напр. задние стенки на рёбрах стенок)
+        // возвращали панель к СТАРОЙ позиции начала итерации, перетирая упор полки
+        // (задник «проваливался» под упор и верхняя полка не поднималась — §67)
+        const seat = seatInSlot(j, slotId, slotGuestExtent(j, slotId, cur), cur.position);
+        if (!seat) continue;
         // rotation панели НЕ переписывается: она устанавливается при вставке в паз
         // (addPanel/snapIntoSlot), а каскад только сдвигает позиции. Иначе seat
         // паза-конфликта (два крепежа на одном ребре, как j138/j69) разворачивает
