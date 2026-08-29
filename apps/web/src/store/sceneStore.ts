@@ -76,6 +76,9 @@ interface SceneState {
     anchor: { sx: 1 | -1; sy: 1 | -1 },
   ) => void;
   movePanel: (id: string, position: V3) => void;
+  /** сдвиг набора панелей на дельту: единый каскад посадок (стенка между двумя
+   *  полками не «перетаскивает» вторую полку дважды) и единые честные заявки */
+  movePanels: (ids: string[], delta: V3) => void;
   moveJoint: (id: string, position: V3) => void;
   /** сдвиг всего изделия (панели + крепежи) на delta */
   moveProduct: (delta: V3) => void;
@@ -391,22 +394,16 @@ export const useScene = create<SceneState>((set, get) => ({
       }
     }
 
-    // Локальная «секция»: панели той же ориентации И того же размера, центры которых
-    // совпадают минимум по двум осям (стоят в одной колонне/ряду изделия). Это
-    // обобщает правило «одинаковых панелей» на любую сборку: полки одной колонны
-    // ресайзятся вместе, а одинаковые панели в другой башне (другая координата) — нет.
-    const aligned = alignedGroup(s.panels, s.joints, p);
+    // Локальная «секция»: панели той же ориентации, центры которых совпадают
+    // в плоскости укладки (см. «Общее правило ресайза» в alignedGroup), и размер
+    // которых синхронизирован с ресайзуемой (текущий или новый — идемпотентный откат).
+    const group = resizeGroup(s.panels, s.joints, p, newLen, newWid);
+    const groupSet = new Set(group);
 
-    // Шаг A: группа той же ориентации И того же размера в пределах выровненной секции
-    // получает новые размеры (симметрично, центр не меняется). Размер — обязателен:
-    // панель-продолжение в соосном пазу (T L/R, X PX/NX) имеет ту же ориентацию, но
-    // является другой деталью — ресайзить её вместе со стенкой нельзя.
+    // Шаг A: группа получает новые размеры (симметрично, центр не меняется)
     const panels: Record<string, Panel> = {};
     const dirty = new Set<string>();
-    const inGroup = (x: Panel) =>
-      aligned.has(x.id) &&
-      Math.abs(x.actual.length - p.actual.length) < 1e-6 &&
-      Math.abs(x.actual.width - p.actual.width) < 1e-6;
+    const inGroup = (x: Panel) => groupSet.has(x.id);
     for (const x of Object.values(s.panels)) {
       panels[x.id] = inGroup(x) ? { ...x, actual: { length: newLen, width: newWid } } : x;
       if (inGroup(x)) dirty.add(x.id);
@@ -453,8 +450,36 @@ export const useScene = create<SceneState>((set, get) => ({
       }
     }
 
-    // Шаг C: каскад положений — пересинхронизация крепежей и пересадка гостей
-    const cascade = cascadePositions(panels, s.joints, [...visitedDim], wasSeated);
+    // Шаг C: ОБЩЕЕ ПРАВИЛО РЕСАЙЗА (часть 2: крепёж держит ближайший край) —
+    // edgeT крепежа (мм от начала ребра) пересчитывается так, чтобы крепёж сохранил
+    // отступ до БЛИЖАЙШЕГО торца ребра: в первой половине ребра отступ от начала,
+    // во второй — от конца. Пример: ребро 400 с крепежами на 50 мм от торцов
+    // (edgeT 50 и 350) → 500 → edgeT 50 и 450, оба по-прежнему в 50 мм от своих торцов.
+    let jointsIn = s.joints;
+    {
+      let patched: Record<string, Joint> | null = null;
+      for (const [jid, j] of Object.entries(s.joints)) {
+        const hostId = j.hostEdgeKey.split(':')[0];
+        const oldHost = s.panels[hostId];
+        const newHost = panels[hostId];
+        if (!oldHost || !newHost) continue;
+        const edge = Number(j.hostEdgeKey.split(':')[1].slice(1));
+        const onLenEdge = edge === 0 || edge === 2;
+        const oldDim = onLenEdge ? oldHost.actual.length : oldHost.actual.width;
+        const newDim = onLenEdge ? newHost.actual.length : newHost.actual.width;
+        if (Math.abs(oldDim - newDim) < 1e-6) continue;
+        const keepFromStart = j.edgeT <= oldDim / 2;
+        const newEdgeT = keepFromStart
+          ? Math.min(j.edgeT, newDim)
+          : Math.max(0, newDim - (oldDim - j.edgeT));
+        if (Math.abs(newEdgeT - j.edgeT) < 1e-6) continue;
+        patched = patched ?? { ...s.joints };
+        patched[jid] = { ...j, edgeT: newEdgeT };
+      }
+      jointsIn = patched ?? s.joints;
+    }
+
+    const cascade = cascadePositions(panels, jointsIn, [...visitedDim], wasSeated);
 
     const count = visitedDim.size;
     set({
@@ -483,6 +508,9 @@ export const useScene = create<SceneState>((set, get) => ({
       add(mulS(ax.len, (anchor.sx * p.actual.length) / 2), mulS(ax.wid, (anchor.sy * p.actual.width) / 2)),
     );
 
+    // группа колонны (как Шаг A) — сдвигается целиком, чтобы колонна осталась ровной
+    const groupIds = resizeGroup(s.panels, s.joints, p, newLen, newWid);
+
     // историю пишет вызывающий (markHistoryPoint в начале драга) — иначе каждый
     // кадр перетаскивания порождал бы отдельную запись отката
     suppressHistory = true;
@@ -497,7 +525,7 @@ export const useScene = create<SceneState>((set, get) => ({
       );
       const shift = sub(anchorBefore, anchorAfter);
       if (Math.abs(shift.x) > 1e-6 || Math.abs(shift.y) > 1e-6 || Math.abs(shift.z) > 1e-6) {
-        get().movePanel(id, add(after.position, shift));
+        get().movePanels(groupIds, shift);
       }
     } finally {
       suppressHistory = false;
@@ -569,6 +597,71 @@ export const useScene = create<SceneState>((set, get) => ({
 
     // Новые заявки перемещение само не создаёт: вернуться в паз можно снаппингом
     // при отпускании панели (applySnapCandidate -> claimSlots).
+
+    set({ panels: cascade.panels, joints, version: s.version + 1 });
+  },
+
+  movePanels: (ids, delta) => {
+    const s = get();
+    const idSet = new Set(ids);
+    if (!idSet.size) return;
+    const any = ids.find((x) => s.panels[x]);
+    if (!any) return;
+
+    // «ездящие» гости всех панелей набора (транзитивно) — как в movePanel
+    const riding = new Set<string>();
+    const hostQueue = [...idSet];
+    const seenHosts = new Set(hostQueue);
+    while (hostQueue.length) {
+      const hid = hostQueue.shift()!;
+      for (const j of Object.values(s.joints)) {
+        if (!j.hostEdgeKey.startsWith(`${hid}:`)) continue;
+        const defJ = JOINT_DEFS[j.type];
+        for (const [slotId, slot] of Object.entries(j.slots)) {
+          if (slotId === defJ.hostSlotId || !slot.occupiedBy) continue;
+          const g = s.panels[slot.occupiedBy.panelId];
+          if (!g || !isSeatedIn(j, slotId, g)) continue;
+          riding.add(`${j.id}:${slotId}`);
+          if (!seenHosts.has(g.id)) {
+            seenHosts.add(g.id);
+            hostQueue.push(g.id);
+          }
+        }
+      }
+    }
+
+    const before: Record<string, V3> = {};
+    const panels: Record<string, Panel> = {};
+    for (const [pid, q] of Object.entries(s.panels)) {
+      before[pid] = q.position;
+      panels[pid] = idSet.has(pid) ? { ...q, position: add(q.position, delta) } : q;
+    }
+
+    // единый каскад от всего набора: общая стена двух полок не «перетаскивает»
+    // вторую полку дважды (она уже сдвинута как член набора)
+    const cascade = cascadePositions(panels, s.joints, [...idSet], riding);
+
+    // честные заявки — как в movePanel
+    let joints = cascade.joints;
+    for (const [jid, j] of Object.entries(joints)) {
+      const defJ = JOINT_DEFS[j.type];
+      let slots: Joint['slots'] | null = null;
+      for (const [slotId, slot] of Object.entries(j.slots)) {
+        if (slotId === defJ.hostSlotId || !slot.occupiedBy) continue;
+        const g = cascade.panels[slot.occupiedBy.panelId];
+        if (!g) continue;
+        const b = before[slot.occupiedBy.panelId];
+        const moved =
+          !b ||
+          Math.abs(b.x - g.position.x) > 1e-9 ||
+          Math.abs(b.y - g.position.y) > 1e-9 ||
+          Math.abs(b.z - g.position.z) > 1e-9;
+        if (!moved || isSeatedIn(j, slotId, g)) continue;
+        slots = slots ?? { ...j.slots };
+        slots[slotId] = { id: slot.id, occupiedBy: null };
+      }
+      if (slots) joints = { ...joints, [jid]: { ...j, slots } };
+    }
 
     set({ panels: cascade.panels, joints, version: s.version + 1 });
   },
@@ -1041,27 +1134,86 @@ function withDim(p: Panel, axis: 'len' | 'wid', value: number): Panel {
 }
 
 /**
- * Локальная «секция» панели: панели той же ориентации и того же размера, центры
- * которых совпадают в плоскости панели (проекции позиций на оси длины и ширины
- * ресайзуемой панели одинаковы, отличаться могут только вдоль оси толщины).
- * Для полок (len∥X, wid∥Z) это одна колонна (X и Z совпадают); для вертикальных
- * стенок (len∥Y, wid∥Z) — один ярус по высоте (Y и Z совпадают).
+ * Локальная «секция» панели — ОБЩЕЕ ПРАВИЛО РЕСАЙЗА (часть 1: колонна/секция):
+ * транзитивное замыкание отношения «в одной плоскости укладки»:
+ * - горизонтальные полки (ось укладки — толщина): проекции на (len, wid) совпадают
+ *   → вся колонна полок над/под ресайзуемой;
+ * - вертикальные стенки (ось укладки — длина): проекции на (wid, thk) совпадают
+ *   → вся колонна сегментов над/под (та же стенка), ЛИБО проекции на (len, wid)
+ *   совпадают → парные стенки того же яруса. Замыкание идёт по графу «ярус/колонна»:
+ *   колонна сегмента тянет ярусы соседних сегментов — иначе полки, опирающиеся на
+ *   секции разной высоты, перекашиваются и каскад проседает неоднородно.
+ * lenTol — допуск вдоль оси укладки для вертикальных: каскад посадок сдвигает
+ * сегменты на Δ/2, и без допуска откат не находит секцию по «съехавшим» центрам.
+ * Фильтр размера («синхронизированы») применяет resizeGroup.
  */
-function alignedGroup(panels: Record<string, Panel>, joints: Record<string, Joint>, from: Panel): Set<string> {
-  const sameSize = (x: Panel) =>
-    Math.abs(x.actual.length - from.actual.length) < 1e-6 &&
-    Math.abs(x.actual.width - from.actual.width) < 1e-6;
+function alignedGroup(
+  panels: Record<string, Panel>,
+  joints: Record<string, Joint>,
+  from: Panel,
+  lenTol = 2,
+): Set<string> {
   const ax = panelAxes(from);
-  const inPlane = (a: V3, b: V3) => {
-    const d = sub(a, b);
-    const tol = 2;
-    return Math.abs(dot(d, ax.len)) <= tol && Math.abs(dot(d, ax.wid)) <= tol;
-  };
+  // допуск совпадения проекций: 4 мм покрывает погрешности сборки моделей
+  // (напр. «Горка 4х4»: сегменты колонны с z=-3)
+  const tol = 4;
+  // вертикальная стенка: длина направлена вверх (ось укладки — len)
+  const vertical =
+    Math.abs(ax.len.y) > Math.abs(ax.wid.y) && Math.abs(ax.len.y) > Math.abs(ax.thk.y);
 
   const out = new Set<string>();
-  for (const [id, x] of Object.entries(panels)) {
+  const queue = [from.id];
+  while (queue.length) {
+    const id = queue.shift()!;
+    if (out.has(id)) continue;
+    const x = panels[id];
     if (!x) continue;
-    if (sameOrientation(x, from) && sameSize(x) && inPlane(x.position, from.position)) out.add(id);
+    out.add(id);
+    for (const [oid, o] of Object.entries(panels)) {
+      if (!o || o.id === id) continue;
+      if (!sameOrientation(o, from)) continue;
+      const d = sub(o.position, x.position);
+      const sameYarus = vertical
+        ? Math.abs(dot(d, ax.len)) <= lenTol && Math.abs(dot(d, ax.wid)) <= tol
+        : Math.abs(dot(d, ax.len)) <= tol && Math.abs(dot(d, ax.wid)) <= tol;
+      const sameColumn = vertical && Math.abs(dot(d, ax.wid)) <= tol && Math.abs(dot(d, ax.thk)) <= tol;
+      if ((sameYarus || sameColumn) && !out.has(oid)) queue.push(oid);
+    }
+  }
+  return out;
+}
+
+/**
+ * Группа ресайза: выровненная секция (см. alignedGroup), члены которой
+ * «синхронизированы» с ресайзуемой панелью — их размер совпадает с её текущим
+ * ИЛИ с новым размером. Благодаря второму условию откат (ресайз назад к
+ * исходному размеру) захватывает те же панели, что и прямой ресайз, —
+ * операция идемпотентна: 500→400→500 возвращает секцию в исходное состояние.
+ * Рассинхронизированные панели секции (другой размер) не трогаются.
+ */
+function resizeGroup(
+  panels: Record<string, Panel>,
+  joints: Record<string, Joint>,
+  from: Panel,
+  newLen: number,
+  newWid: number,
+): string[] {
+  // для вертикальных стенок каскад пересаживает сегменты на Δ/2 вдоль оси укладки —
+  // допуск секции по len покрывает этот «съезд», чтобы откат находил ту же секцию
+  const ax = panelAxes(from);
+  const vertical =
+    Math.abs(ax.len.y) > Math.abs(ax.wid.y) && Math.abs(ax.len.y) > Math.abs(ax.thk.y);
+  const lenTol = vertical ? Math.abs(from.actual.length - newLen) / 2 + 2 : 2;
+
+  const out: string[] = [];
+  for (const xid of alignedGroup(panels, joints, from, lenTol)) {
+    const x = panels[xid];
+    if (!x) continue;
+    const synced =
+      (Math.abs(x.actual.length - from.actual.length) < 1e-6 &&
+        Math.abs(x.actual.width - from.actual.width) < 1e-6) ||
+      (Math.abs(x.actual.length - newLen) < 1e-6 && Math.abs(x.actual.width - newWid) < 1e-6);
+    if (synced) out.push(xid);
   }
   return out;
 }

@@ -85,12 +85,12 @@ describe('TV2-изделие из библиотеки', () => {
     expect(aabb.max.z - aabb.min.z).toBeCloseTo(400, 1);
   });
 
-  it('ресайз стенки тянет весь ярус (одинаковая высота Y), стенки других ярусов не трогаются', () => {
+  it('ресайз стенки тянет всю секцию (ярус + колонны), полки не перекашиваются', () => {
     const s = useScene.getState();
     s.clearAll();
     s.loadFromFile(tvData() as never);
     // p56 — вертикальная стенка на ярусе y=173 (левая башня); p75/p82 — тот же ярус
-    // (правая башня), p76/p85 — другой ярус y=503
+    // (правая башня), p76/p85 — другой ярус y=503, но та же колонна p56
     useScene.getState().resizePanel('p56', 500, 300);
     const st = useScene.getState();
     expect(st.panels['p56'].actual.length).toBe(500);
@@ -98,9 +98,9 @@ describe('TV2-изделие из библиотеки', () => {
     expect(st.panels['p57'].actual.length).toBe(500);
     expect(st.panels['p75'].actual.length).toBe(500);
     expect(st.panels['p82'].actual.length).toBe(500);
-    // другой ярус y=503 → не трогается
-    expect(st.panels['p76'].actual.length).toBe(300);
-    expect(st.panels['p85'].actual.length).toBe(300);
+    // та же колонна p56 → другой ярус y=503 тоже ресайзится
+    expect(st.panels['p76'].actual.length).toBe(500);
+    expect(st.panels['p85'].actual.length).toBe(500);
     for (const j of Object.values(st.joints)) {
       expect(hostGripOnEdge(j)).toBeLessThan(0.5);
     }

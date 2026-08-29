@@ -27,7 +27,9 @@ const HANDLES: HandleDef[] = [
 ];
 
 interface DragRef {
-  anchor: { sx: 1 | -1; sy: 1 | -1 };
+  anchor: { sx: 1 | -1; sy: 1 | -1 }; // фиксируется ПРОТИВОПОЛОЖная сторона ручки
+  handleSx: -1 | 0 | 1; // сторона ручки (для знака роста)
+  handleSy: -1 | 0 | 1;
   axesX: boolean; // тянем длину (локальная ось u)
   axesY: boolean; // тянем ширину (локальная ось v)
   startLen: number;
@@ -104,7 +106,13 @@ export function ResizeHandles() {
     const v0 = new THREE.Vector3(pa.wid.x, pa.wid.y, pa.wid.z);
     const hit = hitPlane(e.ray, new THREE.Vector3(p.position.x, p.position.y, p.position.z));
     drag.current = {
-      anchor: { sx: (h.sx === 0 ? 1 : h.sx) as 1 | -1, sy: (h.sy === 0 ? 1 : h.sy) as 1 | -1 },
+      // тянем за ручку → край с её стороны движется, фиксируется противоположный
+      anchor: {
+        sx: (h.sx === 0 ? 1 : -h.sx) as 1 | -1,
+        sy: (h.sy === 0 ? 1 : -h.sy) as 1 | -1,
+      },
+      handleSx: h.sx,
+      handleSy: h.sy,
       axesX: h.sx !== 0,
       axesY: h.sy !== 0,
       startLen: p.actual.length,
@@ -134,8 +142,9 @@ export function ResizeHandles() {
     const dv = delta.dot(d.v);
     let newLen = d.startLen;
     let newWid = d.startWid;
-    if (d.axesX) newLen = d.startLen + 2 * du * d.anchor.sx;
-    if (d.axesY) newWid = d.startWid + 2 * dv * d.anchor.sy;
+    // рост идёт в сторону ручки: +X ручку вправо → длина растёт (anchor — слева)
+    if (d.axesX) newLen = d.startLen + 2 * du * d.handleSx;
+    if (d.axesY) newWid = d.startWid + 2 * dv * d.handleSy;
     useScene.getState().resizePanelFrom(p.id, newLen, newWid, d.anchor);
   };
 
