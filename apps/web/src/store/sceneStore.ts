@@ -68,6 +68,13 @@ interface SceneState {
   setPrices: (p: Prices) => void;
   rotatePanel: (id: string, axis: 'X' | 'Y' | 'Z') => void;
   resizePanel: (id: string, length: number, width: number) => void;
+  /** ресайз с фиксированным якорем: угол {sx,sy} (локальные ±X/±Y панели) не двигается */
+  resizePanelFrom: (
+    id: string,
+    length: number,
+    width: number,
+    anchor: { sx: 1 | -1; sy: 1 | -1 },
+  ) => void;
   movePanel: (id: string, position: V3) => void;
   moveJoint: (id: string, position: V3) => void;
   /** сдвиг всего изделия (панели + крепежи) на delta */
@@ -459,6 +466,45 @@ export const useScene = create<SceneState>((set, get) => ({
           ? t('msg.panelsResized', { n: count })
           : t('msg.panelResized'),
     });
+  },
+
+  resizePanelFrom: (id, length, width, anchor) => {
+    const s = get();
+    const p = s.panels[id];
+    if (!p) return;
+    const newLen = Math.max(80, Math.round(length));
+    const newWid = Math.max(80, Math.round(width));
+    if (newLen === p.actual.length && newWid === p.actual.width) return;
+
+    // мировая точка якорного угла до ресайза (ресайз симметричен — центр не двигается)
+    const ax = panelAxes(p);
+    const anchorBefore = add(
+      p.position,
+      add(mulS(ax.len, (anchor.sx * p.actual.length) / 2), mulS(ax.wid, (anchor.sy * p.actual.width) / 2)),
+    );
+
+    // историю пишет вызывающий (markHistoryPoint в начале драга) — иначе каждый
+    // кадр перетаскивания порождал бы отдельную запись отката
+    suppressHistory = true;
+    try {
+      get().resizePanel(id, newLen, newWid);
+      const after = get().panels[id];
+      if (!after) return;
+      const ax2 = panelAxes(after);
+      const anchorAfter = add(
+        after.position,
+        add(mulS(ax2.len, (anchor.sx * newLen) / 2), mulS(ax2.wid, (anchor.sy * newWid) / 2)),
+      );
+      const shift = sub(anchorBefore, anchorAfter);
+      if (Math.abs(shift.x) > 1e-6 || Math.abs(shift.y) > 1e-6 || Math.abs(shift.z) > 1e-6) {
+        get().movePanel(id, add(after.position, shift));
+      }
+    } finally {
+      suppressHistory = false;
+    }
+
+    // тост resizePanel глушим — при драге он спамил бы каждый кадр
+    set({ message: null });
   },
 
   movePanel: (id, position) => {

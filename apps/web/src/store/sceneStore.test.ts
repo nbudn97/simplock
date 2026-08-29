@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { useScene } from './sceneStore';
 import { qID, v3, quatFromBasis, dot, dist, closestPointOnSeg } from '../engine/math';
 import { panelEdges, panelAxes } from '../engine/panelGeometry';
-import { findSnap, jointGripPoint, rotateLocal } from '../engine/snapping';
+import { findSnap, jointGripPoint, rotateLocal, isSeatedIn } from '../engine/snapping';
 import { worldSlots } from '../engine/joints';
 import { worldAabb } from '../three/dimsGeometry';
 import { JOINT_DEFS } from '../engine/constants';
@@ -657,6 +657,69 @@ describe('sceneStore', () => {
     const rotBefore = useScene.getState().joints[jid].rotation;
     useScene.getState().flipJoint(jid);
     expect(useScene.getState().joints[jid].rotation).toEqual(rotBefore);
+  });
+
+  it('resizePanelFrom: якорный угол неподвижен, размеры обновлены, undo — единый откат', () => {
+    const s = useScene.getState();
+    const id = s.addPanel(500, 400);
+    const st = useScene.getState();
+    const p = st.panels[id];
+    const ax = panelAxes(p);
+    const cornerBefore = {
+      x: p.position.x + ax.len.x * 250 + ax.wid.x * 200,
+      y: p.position.y + ax.len.y * 250 + ax.wid.y * 200,
+      z: p.position.z + ax.len.z * 250 + ax.wid.z * 200,
+    };
+    const pastLen = st.past.length;
+    useScene.getState().markHistoryPoint();
+    useScene.getState().resizePanelFrom(id, 700, 600, { sx: 1, sy: 1 });
+    const after = useScene.getState();
+    expect(after.panels[id].actual).toEqual({ length: 700, width: 600 });
+    const ax2 = panelAxes(after.panels[id]);
+    const cornerAfter = {
+      x: after.panels[id].position.x + ax2.len.x * 350 + ax2.wid.x * 300,
+      y: after.panels[id].position.y + ax2.len.y * 350 + ax2.wid.y * 300,
+      z: after.panels[id].position.z + ax2.len.z * 350 + ax2.wid.z * 300,
+    };
+    expect(dist(cornerBefore, cornerAfter)).toBeLessThan(1e-3);
+
+    // вся операция — одна запись отката (история капится на 50): undo возвращает и размеры, и позицию
+    const expectedPast = pastLen >= 50 ? 50 : pastLen + 1;
+    expect(after.past.length).toBe(expectedPast);
+    after.undo();
+    const back = useScene.getState().panels[id];
+    expect(back.actual).toEqual({ length: 500, width: 400 });
+    expect(dist(back.position, p.position)).toBeLessThan(1e-3);
+  });
+
+  it('resizePanelFrom: гости в пазах остаются посаженными (скольжение вдоль паза допустимо)', () => {
+    const s = useScene.getState();
+    s.loadDemo();
+    const st = useScene.getState();
+    const shelfId = Object.keys(st.panels).find((id) => st.panels[id].actual.length === 500)!;
+    // якорь в дальнем углу — полка растёт в ширину
+    useScene.getState().markHistoryPoint();
+    useScene.getState().resizePanelFrom(shelfId, 500, 600, { sx: -1, sy: -1 });
+    const after = useScene.getState();
+    expect(after.panels[shelfId].actual.width).toBe(600);
+
+    const walls = Object.values(after.panels).filter((q) => q.id !== shelfId);
+    expect(walls.length).toBe(2);
+    for (const w of walls) {
+      // стенка всё ещё сидит в пазу крепежа полки (позиционный критерий движка)
+      const j = Object.values(after.joints).find(
+        (jj) =>
+          jj.hostEdgeKey.startsWith(`${shelfId}:`) &&
+          Object.values(jj.slots).some((sl) => sl.occupiedBy?.panelId === w.id),
+      )!;
+      const slot = Object.values(j.slots).find((sl) => sl.occupiedBy?.panelId === w.id)!;
+      expect(isSeatedIn(j, slot.id, w)).toBe(true);
+    }
+    // откат возвращает всё изделие в исходное состояние
+    after.undo();
+    const back = useScene.getState();
+    expect(back.panels[shelfId].actual).toEqual({ length: 500, width: 400 });
+    expect(Object.values(back.panels).filter((q) => q.id !== shelfId).length).toBe(2);
   });
 });
 

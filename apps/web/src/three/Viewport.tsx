@@ -14,6 +14,7 @@ import { viewportState, requestCamera } from './viewportState';
 import { cameraPose } from './cameraCommands';
 import { isDragging } from './dragController';
 import { AxisGizmo, isGizmoDragging } from './AxisGizmo';
+import { ResizeHandles, isResizeDragging } from './ResizeHandles';
 import { useScene } from '../store/sceneStore';
 import { useUi } from '../store/uiStore';
 import { useT } from '../i18n';
@@ -45,7 +46,7 @@ function Controls() {
   useFrame(() => {
     const c = ref.current;
     if (!c) return;
-    c.enabled = !isDragging() && !isGizmoDragging();
+    c.enabled = !isDragging() && !isGizmoDragging() && !isResizeDragging();
     // команды камеры из UI (пресеты вида / «Показать всё»)
     const cmd = viewportState.command;
     if (cmd && cmd.seq !== lastSeq.current) {
@@ -145,6 +146,7 @@ export function Viewport() {
         <SnapPreview />
         <PlacePreview />
         <AxisGizmo />
+        <ResizeHandles />
         <LiveState />
         <Controls />
       </Canvas>
