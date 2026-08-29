@@ -397,16 +397,35 @@ export const useScene = create<SceneState>((set, get) => ({
     // Локальная «секция»: панели той же ориентации, центры которых совпадают
     // в плоскости укладки (см. «Общее правило ресайза» в alignedGroup), и размер
     // которых синхронизирован с ресайзуемой (текущий или новый — идемпотентный откат).
-    const group = resizeGroup(s.panels, s.joints, p, newLen, newWid);
+    // Для щитов секция зависит от изменяемой оси (длина → полоса яруса, ширина → столбец).
+    const lenChanged = Math.abs(newLen - p.actual.length) > 1e-6;
+    const widChanged = Math.abs(newWid - p.actual.width) > 1e-6;
+    const group = resizeGroup(s.panels, s.joints, p, newLen, newWid, lenChanged, widChanged);
     const groupSet = new Set(group);
+    const fromAx = panelAxes(p);
+    const shieldResize = isShield(fromAx);
 
-    // Шаг A: группа получает новые размеры (симметрично, центр не меняется)
+    // Шаг A: группа получает новые размеры (симметрично, центр не меняется).
+    // Для щитов размеры задаются по МИРОВЫМ направлениям len/wid-осей ресайзуемой:
+    // «повёрнутая» панель (len∥Y) меняет свою длину/ширину местами.
     const panels: Record<string, Panel> = {};
     const dirty = new Set<string>();
     const inGroup = (x: Panel) => groupSet.has(x.id);
     for (const x of Object.values(s.panels)) {
-      panels[x.id] = inGroup(x) ? { ...x, actual: { length: newLen, width: newWid } } : x;
-      if (inGroup(x)) dirty.add(x.id);
+      if (!inGroup(x)) {
+        panels[x.id] = x;
+        continue;
+      }
+      panels[x.id] = shieldResize
+        ? {
+            ...x,
+            actual: {
+              length: dimAlong(x, fromAx.len).axis === 'len' ? newLen : newWid,
+              width: dimAlong(x, fromAx.wid).axis === 'wid' ? newWid : newLen,
+            },
+          }
+        : { ...x, actual: { length: newLen, width: newWid } };
+      dirty.add(x.id);
     }
 
     // Шаг B: перпендикулярные панели — уравнять размер вдоль направления паза (run) каскадно
@@ -508,12 +527,17 @@ export const useScene = create<SceneState>((set, get) => ({
       add(mulS(ax.len, (anchor.sx * p.actual.length) / 2), mulS(ax.wid, (anchor.sy * p.actual.width) / 2)),
     );
 
-    // группа секции (как Шаг A)
-    const groupIds = resizeGroup(s.panels, s.joints, p, newLen, newWid);
-    // вертикальная стенка (ось укладки — len): единый сдвиг НЕ применяем — каскад
-    // посадок сам ставит членов яруса на упоры (низ на упоре полки — якорь «снизу»)
+    // группа секции (как Шаг A) — с учётом изменяемой оси (щиты: длина → полоса,
+    // ширина → столбец)
+    const lenChanged = Math.abs(newLen - p.actual.length) > 1e-6;
+    const widChanged = Math.abs(newWid - p.actual.width) > 1e-6;
+    const groupIds = resizeGroup(s.panels, s.joints, p, newLen, newWid, lenChanged, widChanged);
+    // вертикальная стенка (ось укладки — len) и щит: единый сдвиг НЕ применяем —
+    // каскад посадок сам ставит членов секции на упоры (щит держится упорами
+    // L-крепежей полок; «якорь снизу» держится автоматически)
     const vertical =
       Math.abs(ax.len.y) > Math.abs(ax.wid.y) && Math.abs(ax.len.y) > Math.abs(ax.thk.y);
+    const shieldResize = isShield(ax);
 
     // историю пишет вызывающий (markHistoryPoint в начале драга) — иначе каждый
     // кадр перетаскивания порождал бы отдельную запись отката
@@ -529,7 +553,7 @@ export const useScene = create<SceneState>((set, get) => ({
       );
       const shift = sub(anchorBefore, anchorAfter);
       const nonzero = Math.abs(shift.x) > 1e-6 || Math.abs(shift.y) > 1e-6 || Math.abs(shift.z) > 1e-6;
-      if (nonzero && !vertical) {
+      if (nonzero && !vertical && !shieldResize) {
         // сдвигаем ВСЮ связанную конструкцию (компоненту связности по крепежам),
         // а не только секцию: стены «скользят» вдоль пазов и без этого не едут за
         // колонной — полки соседних колонн разъезжались бы в стороны
@@ -1143,26 +1167,63 @@ function withDim(p: Panel, axis: 'len' | 'wid', value: number): Panel {
 }
 
 /**
+ * Панель «щит» — стоит плашмя в вертикальной плоскости (задняя стенка/фасад):
+ * ось толщины горизонтальна, а оси длины/ширины лежат в вертикальной
+ * «фронтальной» плоскости (ни одна не направлена вглубь). Пример — сетка
+ * задних панелей «Стеллаж_ЗХ3_Задняя стенка» (thk∥±Z, len/wid по X/Y в любом
+ * сочетании, в т.ч. «повёрнутые» 400×400).
+ */
+function isShield(ax: { len: V3; wid: V3; thk: V3 }): boolean {
+  return (
+    Math.abs(ax.thk.y) < 0.5 &&
+    Math.abs(ax.len.z) < 0.5 &&
+    Math.abs(ax.wid.z) < 0.5
+  );
+}
+
+/**
  * Локальная «секция» панели — ОБЩЕЕ ПРАВИЛО РЕСАЙЗА (часть 1: секция):
- * панели той же ориентации, центры которых совпадают в проекции на плоскость
- * укладки:
- * - горизонтальные полки (ось укладки — толщина): проекции на (len, wid) совпадают
- *   → вся колонна полок над/под ресайзуемой;
- * - вертикальные стенки (ось укладки — длина): проекции на (len, wid) совпадают
- *   → панели ТОГО ЖЕ ЯРУСА (та же высота Y и глубина Z, соседние колонны по X).
- *   Сегменты одной колонны над/под НЕ ресайзятся (это отдельные детали — они
- *   следуют за упорами каскадом).
+ * - полки/стенки (не щиты): панели той же ориентации, центры которых совпадают
+ *   в проекции на (len, wid) — полки: колонна над/под; стенки: тот же ярус
+ *   (та же высота Y и глубина Z, соседние колонны по X);
+ * - щиты: секция зависит от изменяемой оси — при изменении ДЛИНЫ члены той же
+ *   ВЫСОТЫ (мировая Y) и глубины (thk) — полоса яруса; при изменении ШИРИНЫ —
+ *   той же КОЛОННЫ (мировая X) и глубины — столбец; обе оси — объединение
+ *   (крест). Члены могут иметь переставленные len/wid (нормаль thk параллельна).
  * Фильтр размера («синхронизированы») применяет resizeGroup.
  */
-function alignedGroup(panels: Record<string, Panel>, joints: Record<string, Joint>, from: Panel): Set<string> {
+function alignedGroup(
+  panels: Record<string, Panel>,
+  joints: Record<string, Joint>,
+  from: Panel,
+  lenChanged: boolean,
+  widChanged: boolean,
+): Set<string> {
   const ax = panelAxes(from);
   const tol = 4; // допуск совпадения проекций: погрешности сборки моделей (напр. z=-3 в «Горке 4х4»)
+  const shield = isShield(ax);
+  const UP = v3(0, 1, 0);
+  const FRONT = v3(1, 0, 0);
   const out = new Set<string>();
   for (const [id, x] of Object.entries(panels)) {
     if (!x) continue;
-    if (!sameOrientation(x, from)) continue;
+    if (shield) {
+      const axX = panelAxes(x);
+      if (!isShield(axX) || !isParallel(quantize(axX.thk), quantize(ax.thk))) continue;
+    } else if (!sameOrientation(x, from)) {
+      continue;
+    }
     const d = sub(x.position, from.position);
-    if (Math.abs(dot(d, ax.len)) <= tol && Math.abs(dot(d, ax.wid)) <= tol) out.add(id);
+    if (shield) {
+      const sameDepth = Math.abs(dot(d, ax.thk)) <= tol;
+      const sameHeight = Math.abs(dot(d, UP)) <= tol;
+      const sameColumn = Math.abs(dot(d, FRONT)) <= tol;
+      const inRow = lenChanged && sameDepth && sameHeight;
+      const inCol = widChanged && sameDepth && sameColumn;
+      if (inRow || inCol) out.add(id);
+    } else if (Math.abs(dot(d, ax.len)) <= tol && Math.abs(dot(d, ax.wid)) <= tol) {
+      out.add(id);
+    }
   }
   return out;
 }
@@ -1174,6 +1235,7 @@ function alignedGroup(panels: Record<string, Panel>, joints: Record<string, Join
  * исходному размеру) захватывает те же панели, что и прямой ресайз, —
  * операция идемпотентна: 500→400→500 возвращает секцию в исходное состояние.
  * Рассинхронизированные панели секции (другой размер) не трогаются.
+ * Для щитов сравнение идёт по МИРОВЫМ направлениям len/wid-осей ресайзуемой.
  */
 function resizeGroup(
   panels: Record<string, Panel>,
@@ -1181,16 +1243,29 @@ function resizeGroup(
   from: Panel,
   newLen: number,
   newWid: number,
+  lenChanged: boolean,
+  widChanged: boolean,
 ): string[] {
+  const shield = isShield(panelAxes(from));
   const out: string[] = [];
-  for (const xid of alignedGroup(panels, joints, from)) {
+  for (const xid of alignedGroup(panels, joints, from, lenChanged, widChanged)) {
     const x = panels[xid];
     if (!x) continue;
-    const synced =
-      (Math.abs(x.actual.length - from.actual.length) < 1e-6 &&
-        Math.abs(x.actual.width - from.actual.width) < 1e-6) ||
-      (Math.abs(x.actual.length - newLen) < 1e-6 && Math.abs(x.actual.width - newWid) < 1e-6);
-    if (synced) out.push(xid);
+    if (shield) {
+      const ax = panelAxes(from);
+      const dimA = dimAlong(x, ax.len).value;
+      const dimB = dimAlong(x, ax.wid).value;
+      const synced =
+        (Math.abs(dimA - from.actual.length) < 1e-6 && Math.abs(dimB - from.actual.width) < 1e-6) ||
+        (Math.abs(dimA - newLen) < 1e-6 && Math.abs(dimB - newWid) < 1e-6);
+      if (synced) out.push(xid);
+    } else {
+      const synced =
+        (Math.abs(x.actual.length - from.actual.length) < 1e-6 &&
+          Math.abs(x.actual.width - from.actual.width) < 1e-6) ||
+        (Math.abs(x.actual.length - newLen) < 1e-6 && Math.abs(x.actual.width - newWid) < 1e-6);
+      if (synced) out.push(xid);
+    }
   }
   return out;
 }
