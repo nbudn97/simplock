@@ -130,4 +130,40 @@ describe('Ресайз щитов (задние стенки, плашмя в в
     expect(st.panels['p257'].actual).toEqual({ length: 400, width: 400 });
     expect(st.panels['p229'].actual).toEqual({ length: 400, width: 400 });
   });
+
+  it('модель «Стеллаж_ЗХ3_Задняя стенка»: ресайз щита НЕ перекраивает полки-опоры', () => {
+    const path = ['src/__fixtures__/library.fixture.json', '__fixtures__/library.fixture.json'].find(existsSync)!;
+    const lib = JSON.parse(readFileSync(path, 'utf-8')) as { name: string; panels: unknown[]; joints: unknown[] }[];
+    const item = lib.find((x) => x.name === 'Стеллаж_ЗХ3_Задняя стенка');
+    if (!item) return;
+    const s = useScene.getState();
+    s.clearAll();
+    s.loadFromFile(item as never);
+    // p225 — задник, опоры — полки p138 (нижняя) и p143 (стенка верхнего ряда)
+    useScene.getState().resizePanel('p225', 400, 500); // высота (ширина щита) 400→500
+    const st = useScene.getState();
+    expect(st.panels['p225'].actual).toEqual({ length: 400, width: 500 });
+    // полки и стенки основной мебели не меняют размер
+    for (const id of ['p138', 'p143', 'p144', 'p145', 'p148']) {
+      expect(st.panels[id].actual, id).toEqual({ length: 400, width: 400 });
+    }
+  });
+
+  it('модель «Стеллаж_ЗХ3_Задняя стенка»: ресайз глубины полки НЕ меняет щиты', () => {
+    const path = ['src/__fixtures__/library.fixture.json', '__fixtures__/library.fixture.json'].find(existsSync)!;
+    const lib = JSON.parse(readFileSync(path, 'utf-8')) as { name: string; panels: unknown[]; joints: unknown[] }[];
+    const item = lib.find((x) => x.name === 'Стеллаж_ЗХ3_Задняя стенка');
+    if (!item) return;
+    const s = useScene.getState();
+    s.clearAll();
+    s.loadFromFile(item as never);
+    // p138 — нижняя полка (400×400): меняем глубину (ширину) 400→500
+    useScene.getState().resizePanel('p138', 400, 500);
+    const st = useScene.getState();
+    expect(st.panels['p138'].actual).toEqual({ length: 400, width: 500 });
+    // задники не меняют размер
+    for (const id of ['p225', 'p226', 'p231', 'p257', 'p258', 'p239', 'p229', 'p256', 'p228']) {
+      expect(st.panels[id].actual, id).toEqual({ length: 400, width: 400 });
+    }
+  });
 });

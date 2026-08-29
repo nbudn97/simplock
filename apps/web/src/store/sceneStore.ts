@@ -437,6 +437,11 @@ export const useScene = create<SceneState>((set, get) => ({
       visitedDim.add(xid);
       const X = panels[xid];
       if (!X) continue;
+      // щиты (задние/фасадные стенки, плашмя в вертикальной плоскости) НЕ участвуют
+      // в перпендикулярном выравнивании: их размер вдоль run паза полки не обязан
+      // совпадать с глубиной полки — иначе ресайз задника перекраивал бы полки
+      // (и наоборот), «в разные стороны»
+      if (isShield(panelAxes(X))) continue;
       for (const j of Object.values(s.joints)) {
         const hostId = j.hostEdgeKey.split(':')[0];
         const members = new Set<string>([hostId]);
@@ -461,6 +466,8 @@ export const useScene = create<SceneState>((set, get) => ({
           if (yid === xid || sideGrip.has(yid)) continue;
           const Y = panels[yid];
           if (!Y) continue;
+          // щиты не выравниваются по run (см. выше)
+          if (isShield(panelAxes(Y))) continue;
           const yDim = dimAlong(Y, run);
           if (Math.abs(yDim.value - xDim.value) < 1e-6) continue;
           panels[yid] = withDim(Y, yDim.axis, xDim.value);
