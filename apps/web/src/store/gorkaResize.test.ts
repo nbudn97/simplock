@@ -97,32 +97,31 @@ describe('Стеллаж Горка 4х4 (из библиотеки)', () => {
     }
   });
 
-  it('ресайз длины стенки p103 тянет всю секцию (ярус y=653 + колонна X=-565)', () => {
+  it('ресайз длины стенки p103 тянет ярус y=653 (p105/p101/p100), сегменты колонны не меняют размер', () => {
     const s = useScene.getState();
     s.clearAll();
     s.loadFromFile(gorkaData() as never);
     // p103 — вертикальная стенка на ярусе y=653; p76 (y=223), p117 (y=1083), p128 (y=1513) —
-    // та же колонна X=-565, другие ярусы
+    // сегменты той же колонны X=-565, другие ярусы
     expect(size('p103')).toBe('400x400');
     const p117YBefore = useScene.getState().panels['p117'].position.y;
     const p128YBefore = useScene.getState().panels['p128'].position.y;
 
     useScene.getState().resizePanel('p103', 500, 400);
     const st = useScene.getState();
-    // сама панель и весь ярус y=653
+    // сама панель и весь ярус y=653 (соседние колонны по X)
     expect(st.panels['p103'].actual).toEqual({ length: 500, width: 400 });
     expect(st.panels['p105'].actual).toEqual({ length: 500, width: 400 });
     expect(st.panels['p101'].actual).toEqual({ length: 500, width: 400 });
     expect(st.panels['p100'].actual).toEqual({ length: 500, width: 400 });
-    // вся колонна X=-565 (другие ярусы) ресайзится вместе
+    // сегменты колонны X=-565 на других ярусах размер не меняют
     for (const id of ['p76', 'p117', 'p128']) {
-      expect(st.panels[id].actual.length, `len ${id}`).toBe(500);
+      expect(st.panels[id].actual.length, `len ${id}`).toBe(400);
       expect(st.panels[id].actual.width, `wid ${id}`).toBe(400);
     }
-    // p117/p128 (продолжения p103 вверх через X-крепежи) ресайзятся сами (+100)
-    // и поднимаются: p117 на +200 (свой рост + рост p103), p128 на +300
-    expect(st.panels['p117'].position.y - p117YBefore).toBeCloseTo(200, 1);
-    expect(st.panels['p128'].position.y - p128YBefore).toBeCloseTo(300, 1);
+    // p117/p128 (продолжения p103 вверх через X-крепежи) сместились вверх на Δ=100
+    expect(st.panels['p117'].position.y - p117YBefore).toBeCloseTo(100, 1);
+    expect(st.panels['p128'].position.y - p128YBefore).toBeCloseTo(100, 1);
     // крепежи остались на рёбрах — «отрыва» нет
     expect(allGripsOk()).toBe(true);
   });

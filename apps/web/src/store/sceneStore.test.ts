@@ -422,26 +422,26 @@ describe('sceneStore', () => {
     expect(st.panels[other].actual).toEqual({ length: 400, width: 400 });
   });
 
-  it('resizePanel: вертикальные стенки одной колонны (тот же X/Z) ресайзятся вместе, откат возвращает всё', () => {
+  it('resizePanel: вертикальные стенки одного яруса (та же высота Y) ресайзятся вместе, другие ярусы — нет', () => {
     const s = useScene.getState();
+    // ярус y=223: две соседние колонны (X=-185 и X=185)
     const w1 = s.addPanel(300, 300, v3(-185, 223, 0), WALL_ROT);
+    const w3 = s.addPanel(300, 300, v3(185, 223, 0), WALL_ROT);
+    // другой ярус y=523, та же колонна X=-185
     const w2 = s.addPanel(300, 300, v3(-185, 523, 0), WALL_ROT);
-    const w3 = s.addPanel(300, 300, v3(185, 823, 0), WALL_ROT);
-    const st0 = useScene.getState();
-    const pos2 = { ...st0.panels[w2].position };
     useScene.getState().markHistoryPoint();
     useScene.getState().resizePanel(w1, 500, 300);
     const st = useScene.getState();
     expect(st.panels[w1].actual).toEqual({ length: 500, width: 300 });
-    // та же колонна X=-185 (другой ярус) → ресайзится вместе
-    expect(st.panels[w2].actual).toEqual({ length: 500, width: 300 });
-    // другая колонна X=185 — не в секции
-    expect(st.panels[w3].actual).toEqual({ length: 300, width: 300 });
-    // откат возвращает колонну в исходное состояние
+    // соседняя колонна на том же ярусе → ресайзится вместе
+    expect(st.panels[w3].actual).toEqual({ length: 500, width: 300 });
+    // та же колонна, другой ярус → не ресайзится
+    expect(st.panels[w2].actual).toEqual({ length: 300, width: 300 });
+    // откат возвращает всё в исходное состояние
     useScene.getState().undo();
     const back = useScene.getState();
-    expect(back.panels[w2].actual).toEqual({ length: 300, width: 300 });
-    expect(dist(back.panels[w2].position, pos2)).toBeLessThan(1);
+    expect(back.panels[w1].actual).toEqual({ length: 300, width: 300 });
+    expect(back.panels[w3].actual).toEqual({ length: 300, width: 300 });
   });
 
   it('resizePanel: куб — нижняя полка тянет ширину стенок и двигает их вместе с крепежом', () => {
@@ -782,6 +782,74 @@ describe('sceneStore', () => {
     expect(after.panels[b].position.x - 350).toBeCloseTo(leftBefore, 3);
     // относительное положение полок не изменилось (сдвиг группы единый)
     expect(after.panels[b].position.x - after.panels[a].position.x).toBeCloseTo(dxBefore, 3);
+  });
+
+  it('resizePanelFrom: вертикальная стенка растёт вверх — нижний торец держит нижний упор', () => {
+    const s = useScene.getState();
+    s.loadDemo();
+    const st = useScene.getState();
+    // вертикальная стенка демо (толщина по X, стоит на полке в L-пазу)
+    const wallId = Object.keys(st.panels).find((id) => {
+      const ax = panelAxes(st.panels[id]);
+      return Math.abs(ax.thk.x) > 0.9;
+    })!;
+    const wall = st.panels[wallId];
+    const bottomBefore = wall.position.y - wall.actual.length / 2;
+    const shelfId = Object.keys(st.panels).find((id) => st.panels[id].actual.length === 500)!;
+    const shelf = st.panels[shelfId];
+    const j = Object.values(st.joints).find(
+      (jj) =>
+        jj.hostEdgeKey.startsWith(`${shelfId}:`) &&
+        Object.values(jj.slots).some((sl) => sl.occupiedBy?.panelId === wallId),
+    )!;
+    const slot = Object.values(j.slots).find((sl) => sl.occupiedBy?.panelId === wallId)!;
+    expect(isSeatedIn(j, slot.id, wall)).toBe(true);
+
+    // ручка верхнего торца (len +Y), якорь — низ
+    useScene.getState().markHistoryPoint();
+    useScene.getState().resizePanelFrom(wallId, 500, 400, { sx: -1, sy: 1 });
+    const after = useScene.getState();
+    const w = after.panels[wallId];
+    expect(w.actual.length).toBe(500);
+    // нижний торец остался на упоре полки — не «уехал за» нижние крепежи
+    expect(w.position.y - w.actual.length / 2).toBeCloseTo(bottomBefore, 2);
+    expect(isSeatedIn(after.joints[j.id], slot.id, w)).toBe(true);
+    // откат возвращает стенку на исходное место
+    after.undo();
+    const back = useScene.getState();
+    expect(back.panels[wallId].actual.length).toBe(400);
+  });
+
+  it('resizePanelFrom: при изменении ширины вся связанная конструкция едет за ручкой — разъезда нет', () => {
+    const s = useScene.getState();
+    s.loadDemo();
+    const st = useScene.getState();
+    const shelfId = Object.keys(st.panels).find((id) => st.panels[id].actual.length === 500)!;
+    const walls = Object.values(st.panels).filter((q) => q.id !== shelfId);
+    const shelfZ0 = st.panels[shelfId].position.z;
+    const wallsZ0 = walls.map((w) => w.position.z);
+
+    // ширина 400→500, якорь sy=-1 (фиксируется сторона -Z): полка растёт в +Z
+    useScene.getState().markHistoryPoint();
+    useScene.getState().resizePanelFrom(shelfId, 500, 500, { sx: -1, sy: -1 });
+    const after = useScene.getState();
+    expect(after.panels[shelfId].actual.width).toBe(500);
+    const shelfDz = after.panels[shelfId].position.z - shelfZ0;
+    expect(shelfDz).toBeCloseTo(50, 2);
+    // стены (компонента связности) едут на ту же дельту — колонны не разъезжаются
+    for (const w of walls) {
+      expect(after.panels[w.id].position.z - wallsZ0[walls.indexOf(w)]).toBeCloseTo(shelfDz, 2);
+    }
+    // стены остались в пазах полки
+    for (const w of walls) {
+      const j = Object.values(after.joints).find(
+        (jj) =>
+          jj.hostEdgeKey.startsWith(`${shelfId}:`) &&
+          Object.values(jj.slots).some((sl) => sl.occupiedBy?.panelId === w.id),
+      )!;
+      const slot = Object.values(j.slots).find((sl) => sl.occupiedBy?.panelId === w.id)!;
+      expect(isSeatedIn(j, slot.id, after.panels[w.id])).toBe(true);
+    }
   });
 });
 

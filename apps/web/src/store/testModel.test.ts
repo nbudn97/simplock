@@ -69,17 +69,21 @@ describe('Модель «Тест» из библиотеки', () => {
     expect(panelIds()).toHaveLength(18);
   });
 
-  it('ресайз длины стенки тянет всю связную секцию стенок (колонна + ярусы)', () => {
+  it('ресайз длины стенки тянет ярус (Y): панели той же высоты, стенки других ярусов не меняют длину', () => {
     const s = useScene.getState();
     s.clearAll();
     s.loadFromFile(testData() as never);
-    // p6 — стенка яруса y=273; секция транзитивно охватывает все стенки,
-    // связанные колоннами и ярусами (полки не перекашиваются)
+    // p6 — стенка яруса y=273; p25 — ярус y=803 (другой)
     useScene.getState().resizePanel('p6', 600, 400);
     const st = useScene.getState();
     expect(st.panels['p6'].actual).toEqual({ length: 600, width: 400 });
-    for (const id of ['p8', 'p12', 'p15', 'p25', 'p27', 'p29', 'p37', 'p39']) {
-      expect(st.panels[id].actual.length, id).toBe(600);
+    // весь ярус y=273 (соседние колонны по X)
+    expect(st.panels['p8'].actual.length).toBe(600);
+    expect(st.panels['p12'].actual.length).toBe(600);
+    expect(st.panels['p15'].actual.length).toBe(600);
+    // стенки других ярусов не трогаются
+    for (const id of ['p25', 'p27', 'p29', 'p37', 'p39']) {
+      expect(st.panels[id].actual.length, id).toBe(500);
     }
     expect(worstGrip()).toBeLessThan(0.5);
     expect(sanity()).toEqual([]);

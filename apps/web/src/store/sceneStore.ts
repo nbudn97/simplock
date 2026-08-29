@@ -508,8 +508,12 @@ export const useScene = create<SceneState>((set, get) => ({
       add(mulS(ax.len, (anchor.sx * p.actual.length) / 2), mulS(ax.wid, (anchor.sy * p.actual.width) / 2)),
     );
 
-    // группа колонны (как Шаг A) — сдвигается целиком, чтобы колонна осталась ровной
+    // группа секции (как Шаг A)
     const groupIds = resizeGroup(s.panels, s.joints, p, newLen, newWid);
+    // вертикальная стенка (ось укладки — len): единый сдвиг НЕ применяем — каскад
+    // посадок сам ставит членов яруса на упоры (низ на упоре полки — якорь «снизу»)
+    const vertical =
+      Math.abs(ax.len.y) > Math.abs(ax.wid.y) && Math.abs(ax.len.y) > Math.abs(ax.thk.y);
 
     // историю пишет вызывающий (markHistoryPoint в начале драга) — иначе каждый
     // кадр перетаскивания порождал бы отдельную запись отката
@@ -524,8 +528,13 @@ export const useScene = create<SceneState>((set, get) => ({
         add(mulS(ax2.len, (anchor.sx * newLen) / 2), mulS(ax2.wid, (anchor.sy * newWid) / 2)),
       );
       const shift = sub(anchorBefore, anchorAfter);
-      if (Math.abs(shift.x) > 1e-6 || Math.abs(shift.y) > 1e-6 || Math.abs(shift.z) > 1e-6) {
-        get().movePanels(groupIds, shift);
+      const nonzero = Math.abs(shift.x) > 1e-6 || Math.abs(shift.y) > 1e-6 || Math.abs(shift.z) > 1e-6;
+      if (nonzero && !vertical) {
+        // сдвигаем ВСЮ связанную конструкцию (компоненту связности по крепежам),
+        // а не только секцию: стены «скользят» вдоль пазов и без этого не едут за
+        // колонной — полки соседних колонн разъезжались бы в стороны
+        const component = connectedPanels(s.panels, s.joints, groupIds);
+        get().movePanels(component, shift);
       }
     } finally {
       suppressHistory = false;
@@ -1134,51 +1143,26 @@ function withDim(p: Panel, axis: 'len' | 'wid', value: number): Panel {
 }
 
 /**
- * Локальная «секция» панели — ОБЩЕЕ ПРАВИЛО РЕСАЙЗА (часть 1: колонна/секция):
- * транзитивное замыкание отношения «в одной плоскости укладки»:
+ * Локальная «секция» панели — ОБЩЕЕ ПРАВИЛО РЕСАЙЗА (часть 1: секция):
+ * панели той же ориентации, центры которых совпадают в проекции на плоскость
+ * укладки:
  * - горизонтальные полки (ось укладки — толщина): проекции на (len, wid) совпадают
  *   → вся колонна полок над/под ресайзуемой;
- * - вертикальные стенки (ось укладки — длина): проекции на (wid, thk) совпадают
- *   → вся колонна сегментов над/под (та же стенка), ЛИБО проекции на (len, wid)
- *   совпадают → парные стенки того же яруса. Замыкание идёт по графу «ярус/колонна»:
- *   колонна сегмента тянет ярусы соседних сегментов — иначе полки, опирающиеся на
- *   секции разной высоты, перекашиваются и каскад проседает неоднородно.
- * lenTol — допуск вдоль оси укладки для вертикальных: каскад посадок сдвигает
- * сегменты на Δ/2, и без допуска откат не находит секцию по «съехавшим» центрам.
+ * - вертикальные стенки (ось укладки — длина): проекции на (len, wid) совпадают
+ *   → панели ТОГО ЖЕ ЯРУСА (та же высота Y и глубина Z, соседние колонны по X).
+ *   Сегменты одной колонны над/под НЕ ресайзятся (это отдельные детали — они
+ *   следуют за упорами каскадом).
  * Фильтр размера («синхронизированы») применяет resizeGroup.
  */
-function alignedGroup(
-  panels: Record<string, Panel>,
-  joints: Record<string, Joint>,
-  from: Panel,
-  lenTol = 2,
-): Set<string> {
+function alignedGroup(panels: Record<string, Panel>, joints: Record<string, Joint>, from: Panel): Set<string> {
   const ax = panelAxes(from);
-  // допуск совпадения проекций: 4 мм покрывает погрешности сборки моделей
-  // (напр. «Горка 4х4»: сегменты колонны с z=-3)
-  const tol = 4;
-  // вертикальная стенка: длина направлена вверх (ось укладки — len)
-  const vertical =
-    Math.abs(ax.len.y) > Math.abs(ax.wid.y) && Math.abs(ax.len.y) > Math.abs(ax.thk.y);
-
+  const tol = 4; // допуск совпадения проекций: погрешности сборки моделей (напр. z=-3 в «Горке 4х4»)
   const out = new Set<string>();
-  const queue = [from.id];
-  while (queue.length) {
-    const id = queue.shift()!;
-    if (out.has(id)) continue;
-    const x = panels[id];
+  for (const [id, x] of Object.entries(panels)) {
     if (!x) continue;
-    out.add(id);
-    for (const [oid, o] of Object.entries(panels)) {
-      if (!o || o.id === id) continue;
-      if (!sameOrientation(o, from)) continue;
-      const d = sub(o.position, x.position);
-      const sameYarus = vertical
-        ? Math.abs(dot(d, ax.len)) <= lenTol && Math.abs(dot(d, ax.wid)) <= tol
-        : Math.abs(dot(d, ax.len)) <= tol && Math.abs(dot(d, ax.wid)) <= tol;
-      const sameColumn = vertical && Math.abs(dot(d, ax.wid)) <= tol && Math.abs(dot(d, ax.thk)) <= tol;
-      if ((sameYarus || sameColumn) && !out.has(oid)) queue.push(oid);
-    }
+    if (!sameOrientation(x, from)) continue;
+    const d = sub(x.position, from.position);
+    if (Math.abs(dot(d, ax.len)) <= tol && Math.abs(dot(d, ax.wid)) <= tol) out.add(id);
   }
   return out;
 }
@@ -1198,15 +1182,8 @@ function resizeGroup(
   newLen: number,
   newWid: number,
 ): string[] {
-  // для вертикальных стенок каскад пересаживает сегменты на Δ/2 вдоль оси укладки —
-  // допуск секции по len покрывает этот «съезд», чтобы откат находил ту же секцию
-  const ax = panelAxes(from);
-  const vertical =
-    Math.abs(ax.len.y) > Math.abs(ax.wid.y) && Math.abs(ax.len.y) > Math.abs(ax.thk.y);
-  const lenTol = vertical ? Math.abs(from.actual.length - newLen) / 2 + 2 : 2;
-
   const out: string[] = [];
-  for (const xid of alignedGroup(panels, joints, from, lenTol)) {
+  for (const xid of alignedGroup(panels, joints, from)) {
     const x = panels[xid];
     if (!x) continue;
     const synced =
@@ -1216,6 +1193,31 @@ function resizeGroup(
     if (synced) out.push(xid);
   }
   return out;
+}
+
+/** Все панели, связанные с seeds через крепежи (хост↔гость) — компонента связности. */
+function connectedPanels(panels: Record<string, Panel>, joints: Record<string, Joint>, seeds: string[]): string[] {
+  const out = new Set<string>();
+  const queue = [...seeds];
+  while (queue.length) {
+    const pid = queue.shift()!;
+    if (out.has(pid)) continue;
+    if (!panels[pid]) continue;
+    out.add(pid);
+    for (const j of Object.values(joints)) {
+      const hostId = j.hostEdgeKey.split(':')[0];
+      if (hostId === pid) {
+        for (const slot of Object.values(j.slots)) {
+          if (slot.occupiedBy && !out.has(slot.occupiedBy.panelId)) queue.push(slot.occupiedBy.panelId);
+        }
+      } else {
+        for (const slot of Object.values(j.slots)) {
+          if (slot.occupiedBy?.panelId === pid && !out.has(hostId)) queue.push(hostId);
+        }
+      }
+    }
+  }
+  return [...out];
 }
 
 /**
