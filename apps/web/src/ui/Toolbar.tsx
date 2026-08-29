@@ -66,6 +66,7 @@ export function Toolbar() {
   const setInstructionsOpen = useUi((s) => s.setInstructionsOpen);
   const setInstructionsText = useUi((s) => s.setInstructionsText);
   const setInstructionsLoading = useUi((s) => s.setInstructionsLoading);
+  const setSpecOpen = useUi((s) => s.setSpecOpen);
   const assemblyMode = useUi((s) => s.assemblyMode);
   const setAssemblyMode = useUi((s) => s.setAssemblyMode);
   const theme = useUi((s) => s.theme);
@@ -99,7 +100,7 @@ export function Toolbar() {
         totalSheets: 0,
         usage: 0,
         waste: 0,
-        svg: '',
+        svg: [],
         sheets: [],
         error: t('toolbar.cutlistBackend'),
       });
@@ -227,6 +228,19 @@ export function Toolbar() {
         </button>
         <button className="btn primary" onClick={generateInstructions} title={t('toolbar.instructions')}>
           {t('toolbar.instructionsBtn')}
+        </button>
+        <button
+          className="btn primary"
+          onClick={() => {
+            if (!Object.keys(panels).length) {
+              setMessage(t('toolbar.specEmpty'));
+              return;
+            }
+            setSpecOpen(true);
+          }}
+          title={t('toolbar.spec')}
+        >
+          {t('toolbar.specBtn')}
         </button>
         <button
           className={assemblyMode ? 'btn on' : 'btn'}

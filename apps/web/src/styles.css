@@ -782,6 +782,19 @@ table.cost tr.total {
   display: block;
 }
 
+.spec-table-wrap {
+  margin-top: 10px;
+  overflow: auto;
+  max-height: 68vh;
+}
+
+.sheet-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
 ol.steps {
   font-size: var(--fs-md);
   line-height: 1.6;

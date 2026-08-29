@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useUi } from '../store/uiStore';
 import { getLang, useT } from '../i18n';
 
@@ -38,7 +39,11 @@ export function ConfirmModal() {
 export function CutlistModal() {
   const ui = useUi();
   const t = useT();
+  const [sheetIdx, setSheetIdx] = useState(0);
   if (!ui.cutlistOpen) return null;
+
+  const svgs = ui.cutlistData?.svg ?? [];
+  const activeIdx = Math.min(sheetIdx, Math.max(0, svgs.length - 1));
 
   const downloadDxf = async () => {
     if (!ui.cutlistPayload) return;
@@ -64,7 +69,13 @@ export function CutlistModal() {
     <div className="modal-backdrop" onClick={() => ui.setCutlistOpen(false)}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <h3>{t('cutlist.title')}</h3>
+          <h3>
+            {t('cutlist.title', {
+              n: Math.max(1, ui.cutlistData?.totalSheets ?? 1),
+              w: Math.round(ui.cutlistPayload?.sheet?.width ?? 2800),
+              h: Math.round(ui.cutlistPayload?.sheet?.height ?? 2070),
+            })}
+          </h3>
           <button className="btn small" onClick={() => ui.setCutlistOpen(false)}>
             {t('modal.close')}
           </button>
@@ -89,9 +100,22 @@ export function CutlistModal() {
                 {t('cutlist.dxf')}
               </button>
             </div>
+            {svgs.length > 1 && (
+              <div className="sheet-tabs">
+                {svgs.map((_, i) => (
+                  <button
+                    key={i}
+                    className={i === activeIdx ? 'btn small on' : 'btn small'}
+                    onClick={() => setSheetIdx(i)}
+                  >
+                    {t('cutlist.sheetTab', { n: i + 1 })}
+                  </button>
+                ))}
+              </div>
+            )}
             <div
               className="svg-wrap"
-              dangerouslySetInnerHTML={{ __html: ui.cutlistData.svg }}
+              dangerouslySetInnerHTML={{ __html: svgs[activeIdx] ?? '' }}
             />
           </>
         )}

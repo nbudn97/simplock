@@ -116,12 +116,12 @@ def cutlist(req: CutlistRequest, format: str = "svg"):
     for p in req.panels:
         pieces_area += p.length * p.width * p.qty
     usage = round(pieces_area / total_area, 4) if total_area else 0
-    svg = svg_cutlist(sheets, sheet_w, sheet_h, req.lang)
+    svgs = svg_cutlist(sheets, sheet_w, sheet_h, req.lang)
     return {
         "totalSheets": used_bins,
         "usage": usage,
         "waste": round(1 - usage, 4),
-        "svg": svg,
+        "svg": svgs,
         "sheets": [{"items": sheets[k]} for k in sorted(sheets.keys())],
     }
 

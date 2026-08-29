@@ -4,6 +4,7 @@ import { Toolbar } from './ui/Toolbar';
 import { Catalog } from './ui/Catalog';
 import { RightPanel } from './ui/RightPanel';
 import { CutlistModal, InstructionsModal, ConfirmModal, ShortcutsModal } from './ui/Modals';
+import { SpecModal } from './ui/SpecModal';
 import { LibraryModal } from './ui/LibraryModal';
 import { useScene } from './store/sceneStore';
 import { useUi } from './store/uiStore';
@@ -28,11 +29,11 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
     if (this.state.error) {
       return (
         <div className="crash-screen">
-          <h1>Ошибка интерфейса / UI error</h1>
+          <h1>{t('app.crashTitle')}</h1>
           <p className="hint">{String(this.state.error)}</p>
           <pre>{this.state.error.stack}</pre>
           <button className="btn" onClick={() => location.reload()}>
-            Перезагрузить / Reload
+            {t('app.crashReload')}
           </button>
         </div>
       );
@@ -155,6 +156,7 @@ export default function App() {
         {message && <div className="toast">{message}</div>}
         <CutlistModal />
         <InstructionsModal />
+        <SpecModal />
         <LibraryModal />
         <ShortcutsModal />
         <ConfirmModal />

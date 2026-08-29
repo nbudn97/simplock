@@ -1,8 +1,33 @@
+import { useEffect, useState } from 'react';
 import { useScene } from '../store/sceneStore';
 import { useUi } from '../store/uiStore';
 import { panelHidden, visibleDims } from '../engine/dimensions';
 import { JOINT_DEFS } from '../engine/constants';
 import { useT } from '../i18n';
+
+/** Числовое поле с локальным вводом: значение применяется на blur/Enter,
+ *  а не перезаписывается округлённым при каждом рендере. */
+function SizeField({ value, min, onApply }: { value: number; min: number; onApply: (v: number) => void }) {
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => setDraft(String(value)), [value]);
+  const apply = () => {
+    const v = Number(draft);
+    if (Number.isFinite(v)) onApply(v);
+    else setDraft(String(value));
+  };
+  return (
+    <input
+      type="number"
+      value={draft}
+      min={min}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={apply}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+      }}
+    />
+  );
+}
 
 export function Inspector() {
   const selection = useScene((s) => s.selection);
@@ -39,21 +64,11 @@ export function Inspector() {
         <h3>{t('insp.panel', { id: p.id })}</h3>
         <div className="field">
           <label>{t('insp.length')}</label>
-          <input
-            type="number"
-            value={Math.round(p.actual.length)}
-            min={80}
-            onChange={(e) => resizePanel(p.id, +e.target.value, p.actual.width)}
-          />
+          <SizeField value={p.actual.length} min={80} onApply={(v) => resizePanel(p.id, v, p.actual.width)} />
         </div>
         <div className="field">
           <label>{t('insp.width')}</label>
-          <input
-            type="number"
-            value={Math.round(p.actual.width)}
-            min={80}
-            onChange={(e) => resizePanel(p.id, p.actual.length, +e.target.value)}
-          />
+          <SizeField value={p.actual.width} min={80} onApply={(v) => resizePanel(p.id, p.actual.length, v)} />
         </div>
         <div className="hint hint-box">
           {t('insp.visible', { w: Math.round(vis.length), h: Math.round(vis.width) })}
@@ -85,6 +100,7 @@ export function Inspector() {
               t('insp.deleteTitle'),
               t('insp.deleteText', { id: p.id }),
               () => removePanel(p.id),
+              t('modal.delete'),
             )
           }
         >
@@ -137,7 +153,7 @@ export function Inspector() {
       <button
         className="btn danger full"
         onClick={() =>
-          askConfirm(t('insp.deleteTitle'), t('insp.deleteJointText', { id: j.id, type: j.type }), () => removeJoint(j.id))
+          askConfirm(t('insp.deleteTitle'), t('insp.deleteJointText', { id: j.id, type: j.type }), () => removeJoint(j.id), t('modal.delete'))
         }
       >
         {t('insp.deleteJoint')}

@@ -53,7 +53,6 @@ interface SceneState {
   prices: Prices;
   version: number;
   message: string | null;
-  nextId: number;
   past: SceneSnapshot[];
   future: SceneSnapshot[];
   /** есть несохранённые в файл изменения (для предупреждения при закрытии страницы) */
@@ -117,7 +116,6 @@ export const useScene = create<SceneState>((set, get) => ({
   prices: DEFAULT_PRICES,
   version: 0,
   message: null,
-  nextId: 1,
   past: [],
   future: [],
   dirty: false,

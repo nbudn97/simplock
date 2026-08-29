@@ -198,14 +198,15 @@ def test_pack_cutlist_multiple_sheets():
 
 
 def test_svg_cutlist_contains_labels():
-    svg = svg_cutlist(
+    svgs = svg_cutlist(
         {0: [{"rid": "p1#0", "panelId": "p1", "x": 0, "y": 0, "w": 400, "h": 100, "rotated": False}]},
         2800,
         2070,
     )
-    assert "<svg" in svg
-    assert "p1" in svg
-    assert "400" in svg
+    assert isinstance(svgs, list) and len(svgs) == 1
+    assert "<svg" in svgs[0]
+    assert "p1" in svgs[0]
+    assert "400" in svgs[0]
 
 
 def test_panel_corners_follow_engine_axes():
@@ -365,7 +366,8 @@ def test_cutlist_endpoint():
     assert res.status_code == 200
     body = res.json()
     assert body["totalSheets"] >= 1
-    assert "<svg" in body["svg"]
+    assert isinstance(body["svg"], list) and len(body["svg"]) == body["totalSheets"]
+    assert all("<svg" in s for s in body["svg"])
     assert body["usage"] > 0
 
 

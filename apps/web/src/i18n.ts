@@ -40,6 +40,9 @@ const ru = {
   'toolbar.cutlistEmpty': 'Сцена пуста — добавьте панели',
   'toolbar.cutlistBackend': 'Бэкенд недоступен. Запустите FastAPI: uvicorn app.main:app (порт 8200)',
   'toolbar.noJoints': 'Нет соединений — нечего собирать',
+  'toolbar.spec': 'Спецификация деталей (таблица + CSV/JSON)',
+  'toolbar.specBtn': 'Спецификация',
+  'toolbar.specEmpty': 'Сцена пуста — добавьте панели',
   'toolbar.pdfOk': 'PDF-инструкция сформирована',
   'toolbar.pdfFail': 'PDF недоступен (бэкенд выключен) — показаны текстовые шаги',
   'toolbar.loaded': 'Проект загружен',
@@ -97,14 +100,31 @@ const ru = {
   'modal.close': 'Закрыть',
   'modal.cancel': 'Отмена',
   'modal.delete': 'Удалить',
-  'cutlist.title': 'Карта кроя (лист 2800×2070)',
+  'cutlist.title': 'Карта кроя (лист {n} {w}×{h} мм)',
   'cutlist.loading': 'Считаем раскладку…',
   'cutlist.summary': 'Листов: {sheets}, заполнение: {usage}%, отходы: {waste}%',
   'cutlist.dxf': 'DXF для ЧПУ',
+  'cutlist.sheetTab': 'Лист {n}',
   'instructions.title': 'Инструкция по сборке',
   'instructions.loading': 'Формируем PDF…',
   'shortcuts.title': 'Горячие клавиши',
   'shortcuts.hint': 'Клавиши не срабатывают при вводе в полях инспектора.',
+
+  // --- спецификация деталей ---
+  'spec.title': 'Спецификация деталей',
+  'spec.panel': 'Панель',
+  'spec.length': 'Длина, мм',
+  'spec.width': 'Ширина, мм',
+  'spec.qty': 'Кол-во',
+  'spec.area': 'Площадь, м²',
+  'spec.cost': 'Стоимость, ₽',
+  'spec.jointsL': 'Крепежи L',
+  'spec.jointsT': 'Крепежи T',
+  'spec.jointsX': 'Крепежи X',
+  'spec.cuts': 'Резы (уникальные типоразмеры)',
+  'spec.total': 'Итого',
+  'spec.csv': 'Скачать CSV',
+  'spec.json': 'Скачать JSON',
 
   // --- библиотека ---
   'lib.title': 'Библиотека изделий',
@@ -244,6 +264,8 @@ const ru = {
   // --- прочее ---
   'app.esc': 'отмена',
   'app.cutlistError': 'Бэкенд недоступен. Запустите FastAPI: uvicorn app.main:app (порт 8200)',
+  'app.crashTitle': 'Ошибка интерфейса',
+  'app.crashReload': 'Перезагрузить',
 } as const;
 
 export type I18nKey = keyof typeof ru;
@@ -277,6 +299,9 @@ const en: Dict = {
   'toolbar.cutlistEmpty': 'Scene is empty — add panels',
   'toolbar.cutlistBackend': 'Backend unavailable. Start FastAPI: uvicorn app.main:app (port 8200)',
   'toolbar.noJoints': 'No connections — nothing to assemble',
+  'toolbar.spec': 'Parts specification (table + CSV/JSON)',
+  'toolbar.specBtn': 'Specification',
+  'toolbar.specEmpty': 'Scene is empty — add panels',
   'toolbar.pdfOk': 'PDF instructions generated',
   'toolbar.pdfFail': 'PDF unavailable (backend off) — text steps shown',
   'toolbar.loaded': 'Project loaded',
@@ -331,14 +356,30 @@ const en: Dict = {
   'modal.close': 'Close',
   'modal.cancel': 'Cancel',
   'modal.delete': 'Delete',
-  'cutlist.title': 'Cut list (sheet 2800×2070)',
+  'cutlist.title': 'Cut list (sheet {n} {w}×{h} mm)',
   'cutlist.loading': 'Computing the layout…',
   'cutlist.summary': 'Sheets: {sheets}, usage: {usage}%, waste: {waste}%',
   'cutlist.dxf': 'DXF for CNC',
+  'cutlist.sheetTab': 'Sheet {n}',
   'instructions.title': 'Assembly instructions',
   'instructions.loading': 'Building the PDF…',
   'shortcuts.title': 'Keyboard shortcuts',
   'shortcuts.hint': 'Keys do not work while typing in inspector fields.',
+
+  'spec.title': 'Parts specification',
+  'spec.panel': 'Part',
+  'spec.length': 'Length, mm',
+  'spec.width': 'Width, mm',
+  'spec.qty': 'Qty',
+  'spec.area': 'Area, m²',
+  'spec.cost': 'Cost, ₽',
+  'spec.jointsL': 'Fasteners L',
+  'spec.jointsT': 'Fasteners T',
+  'spec.jointsX': 'Fasteners X',
+  'spec.cuts': 'Cuts (unique sizes)',
+  'spec.total': 'Total',
+  'spec.csv': 'Download CSV',
+  'spec.json': 'Download JSON',
 
   'lib.title': 'Product library',
   'lib.saveCurrent': 'Save the current product',
@@ -465,6 +506,8 @@ const en: Dict = {
 
   'app.esc': 'cancel',
   'app.cutlistError': 'Backend unavailable. Start FastAPI: uvicorn app.main:app (port 8200)',
+  'app.crashTitle': 'UI error',
+  'app.crashReload': 'Reload',
 };
 
 const dicts: Record<Lang, Dict> = { ru: ru as Dict, en };

@@ -7,7 +7,7 @@ interface CutlistResponse {
   totalSheets: number;
   usage: number;
   waste: number;
-  svg: string;
+  svg: string[];
   sheets: unknown[];
   error?: string;
 }
@@ -122,6 +122,7 @@ interface UiState {
   instructionsOpen: boolean;
   instructionsText: string[];
   instructionsLoading: boolean;
+  specOpen: boolean;
   jointTweak: Record<JointType, JointTweak>;
   tweaksOpen: boolean;
   confirm: ConfirmState | null;
@@ -149,6 +150,7 @@ interface UiState {
   setInstructionsOpen: (b: boolean) => void;
   setInstructionsText: (t: string[]) => void;
   setInstructionsLoading: (b: boolean) => void;
+  setSpecOpen: (b: boolean) => void;
   setTweaksOpen: (b: boolean) => void;
   setJointTweak: (type: JointType, patch: Partial<JointTweak>) => void;
   rotateJointTweak: (type: JointType, axis: 'X' | 'Y' | 'Z', sign: 1 | -1) => void;
@@ -178,6 +180,7 @@ export const useUi = create<UiState>((set, get) => ({
   instructionsOpen: false,
   instructionsText: [],
   instructionsLoading: false,
+  specOpen: false,
   jointTweak: loadTweaks(),
   tweaksOpen: false,
   confirm: null,
@@ -204,6 +207,7 @@ export const useUi = create<UiState>((set, get) => ({
   setInstructionsOpen: (b) => set({ instructionsOpen: b }),
   setInstructionsText: (t) => set({ instructionsText: t }),
   setInstructionsLoading: (b) => set({ instructionsLoading: b }),
+  setSpecOpen: (b) => set({ specOpen: b }),
   setTweaksOpen: (b) => set({ tweaksOpen: b }),
 
   setJointTweak: (type, patch) => {

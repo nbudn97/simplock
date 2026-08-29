@@ -6,21 +6,33 @@ from app.main import app
 
 
 def test_svg_cutlist_english_sheet_label():
-    svg = svg_cutlist(
+    svgs = svg_cutlist(
         {0: [{"rid": "p1#0", "panelId": "p1", "x": 0, "y": 0, "w": 400, "h": 100, "rotated": False}]},
         2800,
         2070,
         lang="en",
     )
-    assert "Sheet 1" in svg
-    assert "2800×2070 mm" in svg
-    svg_ru = svg_cutlist(
+    assert "Sheet 1" in svgs[0]
+    assert "2800×2070 mm" in svgs[0]
+    svgs_ru = svg_cutlist(
         {0: [{"rid": "p1#0", "panelId": "p1", "x": 0, "y": 0, "w": 400, "h": 100, "rotated": False}]},
         2800,
         2070,
         lang="ru",
     )
-    assert "Лист 1" in svg_ru
+    assert "Лист 1" in svgs_ru[0]
+
+
+def test_svg_cutlist_one_svg_per_sheet():
+    """Много листов — столько же SVG, в каждом свой номер листа."""
+    sheets = {
+        0: [{"rid": "p1#0", "panelId": "p1", "x": 0, "y": 0, "w": 400, "h": 100, "rotated": False}],
+        1: [{"rid": "p2#0", "panelId": "p2", "x": 0, "y": 0, "w": 300, "h": 200, "rotated": False}],
+    }
+    svgs = svg_cutlist(sheets, 2800, 2070)
+    assert len(svgs) == 2
+    assert "Лист 1" in svgs[0] and "Лист 2" in svgs[1]
+    assert "p1" in svgs[0] and "p2" in svgs[1]
 
 
 def test_dxf_has_sheet_contour_and_panel_rects():
