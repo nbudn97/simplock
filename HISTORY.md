@@ -1292,3 +1292,53 @@ X/Y/Z (`PivotControls` из drei, контролируемый `matrix` + `autoT
 
 Проверено: `npm run typecheck`, `npm test` (196), `npm run build`,
 `python -m pytest tests` (20) — зелёные.
+
+---
+
+## 58. Ветка feature/ux-spec-v58: спецификация BOM, листы раскроя, ресайз мышью, пресеты
+
+### 58.1 Спецификация деталей (BOM)
+
+| Файл | Что |
+|---|---|
+| `engine/cost.ts` | `buildSpec(panels, joints, prices)` — уникальные типоразмеры (id, длина×ширина, кол-во, площадь, стоимость), крепежи L/T/X, резы, итог; переиспользует цены сцены |
+| `ui/SpecModal.tsx` (новый) | Модалка-таблица + скачивание CSV (UTF-8 BOM, `;`) и JSON (`simplock-spec.json`) |
+| `ui/Toolbar.tsx` | Кнопка «Спецификация» (группа с «Раскладкой»/«Инструкцией PDF»); пустая сцена — тост |
+| `i18n.ts` | Ключи `spec.*`, `toolbar.spec*` RU/EN |
+
+### 58.2 Пагинация листов раскроя
+
+| Файл | Что |
+|---|---|
+| `apps/backend/app/svg_out.py` | `svg_cutlist` возвращает СПИСОК SVG — по одному на лист (раньше одна «простыня») |
+| `apps/backend/app/main.py` | `/cutlist` → `"svg": [...]` |
+| `ui/Modals.tsx` | Табы «Лист 1..N» (`.sheet-tabs`), честный заголовок «Карта кроя (лист N 2800×2070 мм)» |
+| `store/uiStore.ts` | `CutlistResponse.svg: string[]` |
+| `tests/test_api.py`, `tests/test_dxf.py` | Тесты под список; новый `test_svg_cutlist_one_svg_per_sheet` (21 passed) |
+
+### 58.3 UX-фиксы
+
+| Файл | Что |
+|---|---|
+| `ui/Inspector.tsx` | Подтверждения удаления — явный i18n-лейбл (`modal.delete`) вместо хардкода «Удалить»; поля размеров — локальный draft (`SizeField`), применяется на blur/Enter, ввод не перезаписывается округлением при наборе |
+| `App.tsx`, `i18n.ts` | ErrorBoundary — тексты через `app.crashTitle`/`app.crashReload` (RU/EN) |
+| `store/sceneStore.ts` | Удалено мёртвое `nextId` из состояния (id идут из модульного счётчика) |
+
+### 58.4 Ресайз панели мышью в 3D
+
+| Файл | Что |
+|---|---|
+| `three/ResizeHandles.tsx` (новый) | 8 ручек (4 угла + 4 середины рёбер) у выделенной панели; драг по локальным осям length/width, снап 1 мм, мин. 80 мм; рейкаст в плоскость панели, `isResizeDragging()` глушит орбиту (как `AxisGizmo`); ручки скрыты в placeMode/изделии/сборке/взрыве |
+| `store/sceneStore.ts` | `resizePanelFrom(id, len, wid, anchor)` — общая логика `resizePanel` + компенсация сдвига группы (`movePanel`), якорный угол неподвижен; историю пишет вызывающий (`markHistoryPoint` в начале драга) — одна запись на всю операцию; тост заглушён |
+| `store/sceneStore.test.ts` | 2 теста: якорный угол неподвижен + undo единый; гости остаются посаженными (критерий движка `isSeatedIn`, скольжение вдоль паза допустимо) |
+| `ui/Modals.tsx` | Шпаргалка: строка про ручки ресайза |
+
+### 58.5 Новые пресеты
+
+| Файл | Что |
+|---|---|
+| `apps/web/scripts/buildPresets.mts` | + «Комод» 900×450 (10 панелей, 16 крепежей, 3 яруса) и «Прикроватная тумба» 450×400 (7 панелей, 12 крепежей) через фабрику `buildCase`; правило «пара крепежей на стык» соблюдено, валидация чиста |
+| `apps/backend/data/library.seed.json` | 20 изделий: 13 пользовательских + 7 пресетов (живая база пользователя не тронута) |
+| `apps/web/src/__fixtures__/library.fixture.json` | Снимок обновлён — новые пресеты вошли в стресс/регресс-сюиты |
+
+Проверено: `npm run typecheck`, `npm test` (206), `npm run build`, `python -m pytest tests` (21) — зелёные; сайт запущен (Vite 5174 + FastAPI 8200), раскладка через прокси: 3 листа → 3 SVG.
