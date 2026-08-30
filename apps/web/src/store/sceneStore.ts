@@ -16,10 +16,12 @@ import {
   dimAlong,
   dimWorld,
   isShield,
+  minAllowedTarget,
   panelAabb,
   productCenter,
   resyncJoints,
   resizeGroup,
+  scaleProductAxis,
   sectionMember,
   withDim,
 } from '../engine/resize';
@@ -95,6 +97,8 @@ interface SceneState {
     width: number,
     anchor: { sx: 1 | -1; sy: 1 | -1 },
   ) => void;
+  /** изменение габаритного размера изделия по мировой оси (редактируемые ЕСКД-размеры, §73) */
+  resizeProductAxis: (axis: 'X' | 'Y' | 'Z', value: number) => void;
   movePanel: (id: string, position: V3) => void;
   /** сдвиг набора панелей на дельту: единый каскад посадок (стенка между двумя
    *  полками не «перетаскивает» вторую полку дважды) и единые честные заявки */
@@ -633,6 +637,28 @@ export const useScene = create<SceneState>((set, get) => ({
 
     // тост resizePanel глушим — при драге он спамил бы каждый кадр
     set({ message: null });
+  },
+
+  resizeProductAxis: (axis, value) => {
+    const s = get();
+    if (!Object.keys(s.panels).length) return;
+    const minT = minAllowedTarget(s.panels, axis);
+    if (value < minT - 0.5) {
+      set({ message: t('msg.dimsMin', { axis, min: Math.round(minT) }) });
+      return;
+    }
+    const r = scaleProductAxis(s.panels, s.joints, axis, value);
+    if (!r) {
+      set({ message: t('msg.dimsMin', { axis, min: Math.round(minT) }) });
+      return;
+    }
+    pushHistory();
+    set({
+      panels: r.panels,
+      joints: r.joints,
+      version: s.version + 1,
+      message: t('msg.dimsChanged', { axis, value: Math.round(value) }),
+    });
   },
 
   movePanel: (id, position) => {

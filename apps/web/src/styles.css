@@ -679,6 +679,27 @@ table.cost tr.total {
   height: 100%;
 }
 
+/* числа размерных линий кликабельны: клик открывает поле ввода габарита (§73) */
+.dims-label {
+  pointer-events: auto;
+}
+.dims-label:hover tspan:last-child {
+  fill: #ef7f1a;
+}
+.dims-input {
+  position: absolute;
+  width: 92px;
+  padding: 2px 6px;
+  font: 600 13px Arial, sans-serif;
+  text-align: center;
+  color: var(--dims-ink);
+  background: var(--panel);
+  border: 1px solid #ef7f1a;
+  border-radius: 4px;
+  outline: none;
+  z-index: 1;
+}
+
 .modal-backdrop {
   position: fixed;
   inset: 0;

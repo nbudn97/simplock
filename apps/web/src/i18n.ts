@@ -248,6 +248,8 @@ const ru = {
   'msg.demo': 'Демо: полка + 2 стенки на L-крепежах, сверху T-крепежи центральным пазом внутрь — жмите «+ Добавить панель».',
   'msg.savedFile': 'Проект сохранён в файл',
   'msg.dragCancelled': 'Перетаскивание отменено',
+  'msg.dimsChanged': 'Габарит {axis} изделия изменён: {value} мм',
+  'msg.dimsMin': 'Слишком малый габарит {axis}: минимум {min} мм (панели не могут быть меньше 80 мм)',
 
   // --- ошибки движка ---
   'snap.noRoom': 'Нет места на ребре',
@@ -499,6 +501,8 @@ const en: Dict = {
   'msg.demo': 'Demo: shelf + 2 walls on L-fasteners, T-fasteners on top with the center slot inward — press «+ Add panel».',
   'msg.savedFile': 'Project saved to file',
   'msg.dragCancelled': 'Drag cancelled',
+  'msg.dimsChanged': 'Product dimension {axis} changed: {value} mm',
+  'msg.dimsMin': '{axis} dimension too small: minimum {min} mm (panels cannot be under 80 mm)',
 
   'snap.noRoom': 'No room on the edge',
   'snap.noRoomMore': 'No room on the edge for one more fastener',

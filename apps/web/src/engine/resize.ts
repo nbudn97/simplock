@@ -7,7 +7,7 @@ import type { Joint, Panel, V3 } from './types';
 import { JOINT_DEFS } from './constants';
 import { v3, add, sub, dot, clamp, dist, isParallel, rotateV } from './math';
 import { sameOrientation, panelAxes, panelEdges, panelContains } from './panelGeometry';
-import { seatInSlot, slotGuestExtent, guestEdgeAt, jointWorldPosition } from './snapping';
+import { seatInSlot, slotGuestExtent, guestEdgeAt, jointWorldPosition, isSeatedIn } from './snapping';
 import { worldSlots } from './joints';
 
 /**
@@ -56,6 +56,53 @@ export function panelAabb(p: Panel) {
         }
       }
   return { min, max };
+}
+
+/** Мировая ось редактируемого габарита (ЕСКД). */
+export type WorldAxis = 'X' | 'Y' | 'Z';
+
+const AXIS_VEC: Record<WorldAxis, V3> = { X: v3(1, 0, 0), Y: v3(0, 1, 0), Z: v3(0, 0, 1) };
+const AXIS_IDX: Record<WorldAxis, 0 | 1 | 2> = { X: 0, Y: 1, Z: 2 };
+
+/** Минимальный размер панели по осям каталога (ресайз-минимум). */
+export const MIN_PANEL_DIM = 80;
+
+/** Габаритная рамка всех панелей (чистая, без THREE). */
+export function aabbOf(panels: Record<string, Panel>): { min: number[]; max: number[] } {
+  let min = [Infinity, Infinity, Infinity];
+  let max = [-Infinity, -Infinity, -Infinity];
+  for (const p of Object.values(panels)) {
+    const b = panelAabb(p);
+    for (let k = 0; k < 3; k++) {
+      if (b.min[k] < min[k]) min[k] = b.min[k];
+      if (b.max[k] > max[k]) max[k] = b.max[k];
+    }
+  }
+  return { min, max };
+}
+
+/**
+ * Минимально допустимый габарит по оси: масштабирование не должно делать ни
+ * одну панель меньше MIN_PANEL_DIM по масштабируемому размеру. Толщина (16)
+ * вдоль оси не масштабируется и ограничению не подлежит; панель, уже меньшая
+ * минимума (легаси), не ужимается дальше (f ≥ 1 для неё).
+ */
+export function minAllowedTarget(panels: Record<string, Panel>, axis: WorldAxis): number {
+  const dir = AXIS_VEC[axis];
+  const b = aabbOf(panels);
+  const extent = b.max[AXIS_IDX[axis]] - b.min[AXIS_IDX[axis]];
+  if (extent < 1e-6) return 0;
+  let minF = 0;
+  for (const p of Object.values(panels)) {
+    const a = axisAlong(panelAxes(p), dir);
+    if (!a) continue; // вдоль оси толщина — не масштабируется
+    const dim = a === 'len' ? p.actual.length : p.actual.width;
+    // строжайшее ограничение: панель не должна стать меньше минимума;
+    // уже меньшая минимума (легаси) не ужимается дальше (f ≥ 1)
+    const f = dim >= MIN_PANEL_DIM ? MIN_PANEL_DIM / dim : 1;
+    if (f > minF) minF = f;
+  }
+  return extent * minF;
 }
 
 export function aabbOverlap(
@@ -403,23 +450,124 @@ export function computeEdgeT(
 
 /** центр габаритной рамки всех панелей (центр вращения изделия) */
 export function productCenter(panels: Record<string, Panel>): V3 {
-  let min = [Infinity, Infinity, Infinity];
-  let max = [-Infinity, -Infinity, -Infinity];
-  for (const p of Object.values(panels)) {
-    const { len, wid, thk } = panelAxes(p);
-    for (const sx of [-1, 1])
-      for (const sy of [-1, 1])
-        for (const sz of [-1, 1]) {
-          const c = [
-            p.position.x + len.x * sx * (p.actual.length / 2) + wid.x * sy * (p.actual.width / 2) + thk.x * sz * (p.thickness / 2),
-            p.position.y + len.y * sx * (p.actual.length / 2) + wid.y * sy * (p.actual.width / 2) + thk.y * sz * (p.thickness / 2),
-            p.position.z + len.z * sx * (p.actual.length / 2) + wid.z * sy * (p.actual.width / 2) + thk.z * sz * (p.thickness / 2),
-          ];
-          for (let k = 0; k < 3; k++) {
-            if (c[k] < min[k]) min[k] = c[k];
-            if (c[k] > max[k]) max[k] = c[k];
-          }
-        }
+  const b = aabbOf(panels);
+  return v3((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2);
+}
+
+/**
+ * Один проход масштабирования изделия по мировой оси (общее правило §73):
+ * - каждая панель: размер вдоль оси (len/wid; ТОЛЩИНА 16 вдоль оси не меняется)
+ *   × f, позиция вдоль оси — от центра рамки × f (симметрично, центр неподвижен);
+ * - resyncJoints по всем панелям (крепежи за новыми рёбрами);
+ * - каскад пересадки (cascadePositions): перпендикулярные посадки уже
+ *   согласованы с масштабом, коллинеарные пары T/X возвращаются к жёстким
+ *   зазорам (30/96 мм — тело крепежа не растягивается).
+ */
+function scaleOnce(
+  panels: Record<string, Panel>,
+  joints: Record<string, Joint>,
+  axis: WorldAxis,
+  f: number,
+  center: number,
+): { panels: Record<string, Panel>; joints: Record<string, Joint> } {
+  // снимок «сидели ДО масштаба» — берётся из входного (канонического) состояния:
+  // после масштаба коллинеарные гости временно уходят с упора (зазор жёсткий,
+  // 30(f−1) мм), и каскад должен ВЕРНУТЬ их на упор, а не пропустить как «не сидящих»
+  const wasSeated = new Set<string>();
+  for (const j of Object.values(joints)) {
+    const def = JOINT_DEFS[j.type];
+    for (const [slotId, slot] of Object.entries(j.slots)) {
+      if (slotId === def.hostSlotId || !slot.occupiedBy) continue;
+      const g = panels[slot.occupiedBy.panelId];
+      if (g && isSeatedIn(j, slotId, g)) wasSeated.add(`${j.id}:${slotId}`);
+    }
   }
-  return v3((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2);
+
+  const idx = AXIS_IDX[axis];
+  const dir = AXIS_VEC[axis];
+  const key = axis.toLowerCase() as 'x' | 'y' | 'z';
+  const coord = (v: V3) => (idx === 0 ? v.x : idx === 1 ? v.y : v.z);
+  const scaled: Record<string, Panel> = {};
+  for (const [id, p] of Object.entries(panels)) {
+    const a = axisAlong(panelAxes(p), dir);
+    let { length, width } = p.actual;
+    if (a === 'len') length *= f;
+    else if (a === 'wid') width *= f;
+    scaled[id] = {
+      ...p,
+      actual: { length, width },
+      position: { ...p.position, [key]: center + (coord(p.position) - center) * f },
+    };
+  }
+
+  let outJoints = joints;
+  let outPanels = scaled;
+  for (const pid of Object.keys(outPanels)) {
+    const r = resyncJoints(outJoints, outPanels, pid);
+    if (r) outJoints = r;
+  }
+
+  return cascadePositions(outPanels, outJoints, Object.keys(outPanels), wasSeated);
+}
+
+/**
+ * Редактирование габаритного размера изделия (ЕСКД): панели симметрично
+ * масштабируются вдоль мировой оси до целевого габарита (толщина 16 не
+ * трогается), привязка к крепежам сохраняется каскадом пересадки.
+ *
+ * Итог приводится к целевому значению (±0.5 мм) поправкой фактора: габарит
+ * после масштаба и каскада линейно зависит от f (жёсткие части — зазоры T/X
+ * и граничные толщины — инвариантны), поэтому одно измерение даёт их сумму,
+ * вторая итерация попадает в цель. Возвращает null, если целевой габарит
+ * меньше minAllowedTarget (ни одна панель не должна стать меньше 80 мм).
+ */
+export function scaleProductAxis(
+  panels: Record<string, Panel>,
+  joints: Record<string, Joint>,
+  axis: WorldAxis,
+  target: number,
+): { panels: Record<string, Panel>; joints: Record<string, Joint> } | null {
+  if (!Number.isFinite(target) || target <= 0) return null;
+  if (target < minAllowedTarget(panels, axis) - 0.5) return null;
+  const b = aabbOf(panels);
+  const idx = AXIS_IDX[axis];
+  const key = axis.toLowerCase() as 'x' | 'y' | 'z';
+  const extent0 = b.max[idx] - b.min[idx];
+  if (extent0 < 1e-6) return null;
+  const center = (b.min[idx] + b.max[idx]) / 2;
+  const f0 = target / extent0;
+  if (Math.abs(f0 - 1) < 1e-9) return { panels, joints };
+
+  let curIn = extent0; // экстент ВХОДА текущего прохода (после каскада он ≠ extent0)
+  let f = f0;
+  let result = scaleOnce(panels, joints, axis, f, center);
+  for (let i = 0; i < 3; i++) {
+    const b1 = aabbOf(result.panels);
+    const t1 = b1.max[idx] - b1.min[idx];
+    if (Math.abs(t1 - target) < 0.5) break;
+    // t1 = F + f·(curIn − F): жёсткая часть F (зазоры T/X, граничные толщины)
+    // абсолютна и инвариантна; следующий проход масштабирует ВХОД = t1,
+    // поэтому f бьётся по (t1 − F), а не по (extent0 − F)
+    const F = (t1 - f * curIn) / (1 - f);
+    curIn = t1;
+    f = (target - F) / (curIn - F);
+    result = scaleOnce(result.panels, result.joints, axis, f, center);
+  }
+
+  // финальная центровка: каскад возвращает зазоры, но асимметрично по сторонам
+  // (работlist-порядок, посадки с разными упорами) — сдвигаем изделие целиком,
+  // чтобы центр оси вернулся на место (чистый перенос, посадки не трогает)
+  const bf = aabbOf(result.panels);
+  const curCenter = (bf.min[idx] + bf.max[idx]) / 2;
+  const delta = center - curCenter;
+  if (Math.abs(delta) > 1e-6) {
+    const sh: V3 = { x: 0, y: 0, z: 0 };
+    sh[key] = delta;
+    const shiftedPanels: Record<string, Panel> = {};
+    for (const [id, p] of Object.entries(result.panels)) shiftedPanels[id] = { ...p, position: add(p.position, sh) };
+    const shiftedJoints: Record<string, Joint> = {};
+    for (const [id, j] of Object.entries(result.joints)) shiftedJoints[id] = { ...j, position: add(j.position, sh) };
+    result = { panels: shiftedPanels, joints: shiftedJoints };
+  }
+  return result;
 }

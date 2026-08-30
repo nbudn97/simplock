@@ -7,15 +7,20 @@ import type { DimSpec } from './dimsGeometry';
 
 /** Габаритные размеры изделия в стиле ЕСКД (ГОСТ 2.307), поверх 3D-сцены.
  *  Оверлей рендерится ВНЕ Canvas (обычный DOM-слой над сценой), камеру и размеры
- *  берёт из viewportState, который обновляет SyncViewport внутри Canvas. */
+ *  берёт из viewportState, который обновляет SyncViewport внутри Canvas.
+ *  Числа размерных линий кликабельны: клик → ввод нового габарита (§73),
+ *  панели изделия симметрично масштабируются вдоль оси с сохранением крепежей. */
 export function DimensionsOverlay() {
   const visible = useUi((s) => s.dimsVisible);
   const [specs, setSpecs] = useState<DimSpec[] | null>(null);
   const lastRef = useRef('');
+  const [editing, setEditing] = useState<{ key: string; draft: string } | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!visible) {
       if (specs !== null) setSpecs(null);
+      setEditing(null);
       return;
     }
     let raf = 0;
@@ -43,6 +48,17 @@ export function DimensionsOverlay() {
   }, [visible]);
 
   if (!visible || !specs || !specs.length) return null;
+
+  const apply = () => {
+    if (!editing) return;
+    const value = Number(editing.draft);
+    if (Number.isFinite(value) && value > 0) {
+      useScene.getState().resizeProductAxis(editing.key as 'X' | 'Y' | 'Z', value);
+    }
+    setEditing(null);
+  };
+
+  const editingSpec = editing ? specs.find((d) => d.key === editing.key) ?? null : null;
 
   return (
     <div className="dims-overlay">
@@ -91,12 +107,18 @@ export function DimensionsOverlay() {
               y={0}
               transform={`translate(${d.tx},${d.ty}) rotate(${d.rot})`}
               textAnchor="middle"
+              className="dims-label"
+              data-testid={`dims-label-${d.key}`}
               style={{
                 font: '600 13px Arial, sans-serif',
                 fill: 'var(--dims-ink)',
                 paintOrder: 'stroke',
                 stroke: 'var(--dims-halo)',
                 strokeWidth: 3,
+                cursor: 'pointer',
+              }}
+              onClick={() => {
+                setEditing({ key: d.key, draft: d.label });
               }}
             >
               <tspan style={{ fontSize: 11, fill: 'var(--dims-muted)' }}>{d.key}</tspan>
@@ -105,6 +127,32 @@ export function DimensionsOverlay() {
           </g>
         ))}
       </svg>
+      {editing && editingSpec && (
+        <input
+          ref={inputRef}
+          className="dims-input"
+          data-testid="dims-input"
+          type="number"
+          min={80}
+          autoFocus
+          value={editing.draft}
+          style={{
+            left: editingSpec.tx,
+            top: editingSpec.ty,
+            transform: `translate(-50%, -50%) rotate(${editingSpec.rot}deg)`,
+          }}
+          onChange={(e) => setEditing({ ...editing, draft: e.target.value })}
+          onBlur={apply}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              apply();
+            } else if (e.key === 'Escape') {
+              setEditing(null);
+            }
+          }}
+          onFocus={(e) => e.target.select()}
+        />
+      )}
     </div>
   );
 }
