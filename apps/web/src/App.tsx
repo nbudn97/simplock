@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Toolbar } from './ui/Toolbar';
 import { Catalog } from './ui/Catalog';
 import { RightPanel } from './ui/RightPanel';
-import { CutlistModal, InstructionsModal, ConfirmModal, ShortcutsModal } from './ui/Modals';
+import { CutlistModal, InstructionsModal, ConfirmModal, ShortcutsModal, RecoveryModal } from './ui/Modals';
 import { SpecModal } from './ui/SpecModal';
 import { LibraryModal } from './ui/LibraryModal';
 import { useScene } from './store/sceneStore';
@@ -154,6 +154,7 @@ export default function App() {
           </aside>
         </div>
         {message && <div className="toast">{message}</div>}
+        <RecoveryModal />
         <CutlistModal />
         <InstructionsModal />
         <SpecModal />

@@ -2,6 +2,42 @@ import { useState } from 'react';
 import { useUi } from '../store/uiStore';
 import { getLang, useT } from '../i18n';
 
+export function RecoveryModal() {
+  const ui = useUi();
+  const t = useT();
+  const r = ui.recovery;
+  if (!r) return null;
+
+  const saved = r.savedAt ? new Date(r.savedAt) : null;
+  return (
+    <div className="modal-backdrop" data-testid="recovery-modal">
+      <div className="modal confirm-modal">
+        <div className="modal-head">
+          <h3>{t('recovery.title')}</h3>
+        </div>
+        <p className="hint" style={{ fontSize: 13.5, margin: '4px 0 14px' }}>
+          {t('recovery.text')}
+          {saved && !Number.isNaN(saved.getTime())
+            ? ' ' + t('recovery.savedAt', { date: saved.toLocaleString() })
+            : ''}
+        </p>
+        <div className="modal-actions">
+          <button className="btn" data-testid="recovery-new" onClick={() => ui.dismissRecovery()}>
+            {t('recovery.new')}
+          </button>
+          <button
+            className="btn primary"
+            data-testid="recovery-restore"
+            onClick={() => ui.restoreRecovery()}
+          >
+            {t('recovery.restore')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function ConfirmModal() {
   const ui = useUi();
   const t = useT();

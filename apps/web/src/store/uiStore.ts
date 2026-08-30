@@ -28,6 +28,12 @@ export interface ConfirmState {
   onConfirm: () => void;
 }
 
+/** Автосейв из localStorage, предлагаемый к восстановлению при старте. */
+export interface RecoveryState {
+  payload: { panels: unknown[]; joints: unknown[]; prices?: unknown };
+  savedAt: string | null;
+}
+
 export interface LibraryItem {
   id: string;
   name: string;
@@ -51,6 +57,9 @@ const DIMS_KEY = 'dims-visible';
 const SLOTS_KEY = 'slots-visible';
 const THEME_KEY = 'ui-theme';
 const LANG_KEY = 'ui-lang';
+
+// ключ автосейва сцены (main.tsx пишет, RecoveryModal предлагает восстановление)
+export const AUTOSAVE_KEY = 'furniture-scene-v1';
 
 export type Theme = 'light' | 'dark';
 
@@ -126,6 +135,10 @@ interface UiState {
   jointTweak: Record<JointType, JointTweak>;
   tweaksOpen: boolean;
   confirm: ConfirmState | null;
+  recovery: RecoveryState | null;
+  offerRecovery: (payload: RecoveryState['payload'], savedAt: string | null) => void;
+  restoreRecovery: () => void;
+  dismissRecovery: () => void;
   dimsVisible: boolean;
   theme: Theme;
   setTheme: (t: Theme) => void;
@@ -184,6 +197,37 @@ export const useUi = create<UiState>((set, get) => ({
   jointTweak: loadTweaks(),
   tweaksOpen: false,
   confirm: null,
+  recovery: null,
+  offerRecovery: (payload, savedAt) => set({ recovery: { payload, savedAt } }),
+
+  restoreRecovery: () => {
+    const r = get().recovery;
+    if (!r) return;
+    // динамический импорт — sceneStore тянет i18n, который импортирует uiStore
+    // (статический цикл при инициализации модулей был бы опасен)
+    void import('./sceneStore').then(({ useScene }) => {
+      try {
+        useScene.getState().loadFromFile(r.payload as never);
+      } catch (e) {
+        console.warn('Восстановление сцены не удалось:', e);
+      }
+      set({ recovery: null });
+    });
+    try {
+      localStorage.removeItem(AUTOSAVE_KEY);
+    } catch {
+      // ignore
+    }
+  },
+
+  dismissRecovery: () => {
+    try {
+      localStorage.removeItem(AUTOSAVE_KEY);
+    } catch {
+      // ignore
+    }
+    set({ recovery: null });
+  },
   dimsVisible: loadDimsVisible(),
   theme: loadTheme(),
   lang: loadLang(),
