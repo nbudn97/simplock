@@ -197,8 +197,20 @@ export const useScene = create<SceneState>((set, get) => ({
     if (!host) return;
     const def = JOINT_DEFS[j.type];
     const hostSlot = def.slots.find((x) => x.id === def.hostSlotId)!;
+    // Разворот T меняет только перпендикулярный паз S: соосная пара L/R
+    // (хост + коллинеарный гость) геометрически флип-инвариантна — их entry
+    // и упоры при развороте не двигаются (разворот вокруг соосной оси).
+    // Блокируем только занятый перпендикулярный паз; для L/X любой занятый
+    // не-хост паз при развороте «уедет» на другую сторону — guard остаётся.
     for (const sl of Object.values(j.slots)) {
-      if (sl.id !== def.hostSlotId && sl.occupiedBy) {
+      if (sl.id === def.hostSlotId || !sl.occupiedBy) continue;
+      if (j.type !== 'T') {
+        set({ message: t('msg.flipOccupied') });
+        return;
+      }
+      const sd = def.slots.find((x) => x.id === sl.id)!;
+      const collinear = Math.abs(dot(hostSlot.entry, sd.entry)) > 0.98;
+      if (!collinear) {
         set({ message: t('msg.flipOccupied') });
         return;
       }
