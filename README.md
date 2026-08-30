@@ -93,7 +93,7 @@ cd apps/backend && pip install -r requirements-dev.txt && python -m pytest tests
 
 ```
 apps/web/src/
-  engine/        # чистая геометрия (math, types, constants, joints, snapping, dimensions, cost, assembly)
+  engine/        # чистая геометрия (math, types, constants, joints, snapping, dimensions, cost, assembly, resize)
   store/         # zustand: sceneStore (панели/крепежи/реестр рёбер + действия), uiStore
   three/         # PanelInstances, JointInstances, SnapPreview, Viewport, dragController
   ui/            # Catalog, Inspector, CostPanel, Toolbar, Modals
