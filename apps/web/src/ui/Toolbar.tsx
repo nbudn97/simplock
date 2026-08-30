@@ -164,7 +164,13 @@ export function Toolbar() {
         </span>
       </span>
       <div className="toolbar-actions">
-        <button className="btn icon" disabled={!canUndo} onClick={undo} title={t('toolbar.undo')}>
+        <button
+          className="btn icon"
+          data-testid="tb-undo"
+          disabled={!canUndo}
+          onClick={undo}
+          title={t('toolbar.undo')}
+        >
           ↩
         </button>
         <div className="history-wrap">
@@ -197,7 +203,13 @@ export function Toolbar() {
             </div>
           )}
         </div>
-        <button className="btn icon" disabled={!canRedo} onClick={redo} title={t('toolbar.redo')}>
+        <button
+          className="btn icon"
+          data-testid="tb-redo"
+          disabled={!canRedo}
+          onClick={redo}
+          title={t('toolbar.redo')}
+        >
           ↪
         </button>
 
@@ -223,7 +235,12 @@ export function Toolbar() {
 
         <span className="toolbar-sep" />
 
-        <button className="btn primary" onClick={generateCutlist} title={t('toolbar.cutlist')}>
+        <button
+          className="btn primary"
+          data-testid="tb-cutlist"
+          onClick={generateCutlist}
+          title={t('toolbar.cutlist')}
+        >
           {t('toolbar.cutlistBtn')}
         </button>
         <button className="btn primary" onClick={generateInstructions} title={t('toolbar.instructions')}>
@@ -319,6 +336,7 @@ export function Toolbar() {
         </button>
         <button
           className="btn icon"
+          data-testid="tb-lang"
           onClick={() => setLang(lang === 'ru' ? 'en' : 'ru')}
           title={t('toolbar.lang')}
         >

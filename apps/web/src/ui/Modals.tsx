@@ -44,7 +44,7 @@ export function ConfirmModal() {
   if (!ui.confirm) return null;
   const { title, text, confirmLabel, onConfirm } = ui.confirm;
   return (
-    <div className="modal-backdrop" onClick={() => ui.closeConfirm()}>
+    <div className="modal-backdrop" data-testid="confirm-modal" onClick={() => ui.closeConfirm()}>
       <div className="modal confirm-modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <h3>{title}</h3>
@@ -59,6 +59,7 @@ export function ConfirmModal() {
           </button>
           <button
             className="btn danger"
+            data-testid="confirm-ok"
             onClick={() => {
               ui.closeConfirm();
               onConfirm();

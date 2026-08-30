@@ -1624,3 +1624,31 @@ X=-350 с полками; ширина p225 → строка Y=223 со стен
 payload не ломает запуск (offerRecovery и restoreRecovery обёрнуты в try/catch).
 
 Проверено: `npm run typecheck`, `npm test` (236) — зелёные.
+
+---
+
+## 70. E2E на Playwright: 17 сценариев против dev-сервера
+
+До сих пор приложение было покрыто только unit/интеграционными тестами движка
+(vitest). Сквозные сценарии (каталог → сцена → инспектор → undo/redo → перезагрузка)
+проверялись вручную. Добавлен полноценный E2E-слой:
+
+| Файл | Что |
+|---|---|
+| `apps/web/playwright.config.ts` (новый) | webServer = `npm run dev` (порт 5174, strictPort) — dev-хуки `window.__scene`/`window.__ui` существуют только в DEV-сборке, по ним спеки читают состояние сцены; chromium софтверный WebGL (`--enable-unsafe-swiftshader`, `--use-angle=swiftshader`) — headless без GPU; `reuseExistingServer` локально, CI — свой инстанс; testDir `e2e/`, trace на падение |
+| `e2e/helpers.ts` (новый) | `sceneState`/`panelSize` через `window.__scene`, сбор ошибок консоли, `addPanelViaCatalog`, `seedAutosave` (панель через UI + ожидание debounce автосейва) |
+| `e2e/smoke.spec.ts` | Загрузка (тулбар/каталог/ленивый canvas), чистая консоль без ошибок; доступность `window.__scene` |
+| `e2e/catalog.spec.ts` | Добавить панель (дерево + стор), демо-сцена (3 панели, 8 крепежей: 4 L + 2 T × 2 стенки), очистка сцены |
+| `e2e/resize.spec.ts` | Ресайз в инспекторе меняет размер в сторе; ресайз полки демо — каскад: гости остаются, крепежи на месте |
+| `e2e/undo-redo.spec.ts` | Кнопки тулбара и горячие клавиши `Ctrl+Z`/`Ctrl+Shift+Z` |
+| `e2e/delete.spec.ts` | Удаление с ConfirmModal (подтвердить/отменить) |
+| `e2e/recovery.spec.ts` | §69 сквозняком: окно восстановления при автосейве, обе ветки («Восстановить»/«Начать новый»), отсутствие окна без автосейва |
+| `e2e/lang.spec.ts` | RU ↔ EN: `html[lang]` и текст кнопки каталога |
+| `e2e/cutlist.spec.ts` | Раскладка без бэкенда (маршрут абортится `page.route`) — graceful error в модалке |
+| `data-testid` | Catalog (`cat-add/length/width/demo/clear`), Toolbar (`tb-undo/redo/lang/cutlist`), Inspector (`insp-length/width/delete/duplicate`), RightPanel (`tab-object/scene/cost`), SceneTree (`tree-panel-{id}`), ConfirmModal (`confirm-modal`/`confirm-ok`), RecoveryModal (`recovery-modal/restore/new`) |
+| `apps/web/vite.config.ts` | Блок `test.exclude` — e2e/*.spec.ts не подхватывается vitest |
+| `apps/web/package.json` | Скрипт `e2e`; devDependency `@playwright/test` |
+| `.github/workflows/ci.yml` | Новая джоба `e2e`: npm ci → `playwright install --with-deps chromium` → `npm run e2e` |
+| `.gitignore` | `test-results/`, `playwright-report/`, `blob-report/` |
+
+Проверено: `npm run typecheck`, `npm test` (236), `npm run build`, `npm run e2e` (17) — зелёные.

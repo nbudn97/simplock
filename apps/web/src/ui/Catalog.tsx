@@ -22,13 +22,25 @@ export function Catalog() {
       <h3>{t('cat.title')}</h3>
       <div className="field">
         <label>{t('cat.length')}</label>
-        <input type="number" value={length} min={80} onChange={(e) => setLength(+e.target.value)} />
+        <input
+          type="number"
+          value={length}
+          min={80}
+          data-testid="cat-length"
+          onChange={(e) => setLength(+e.target.value)}
+        />
       </div>
       <div className="field">
         <label>{t('cat.width')}</label>
-        <input type="number" value={width} min={80} onChange={(e) => setWidth(+e.target.value)} />
+        <input
+          type="number"
+          value={width}
+          min={80}
+          data-testid="cat-width"
+          onChange={(e) => setWidth(+e.target.value)}
+        />
       </div>
-      <button className="btn primary" onClick={() => addPanel(length, width)}>
+      <button className="btn primary" data-testid="cat-add" onClick={() => addPanel(length, width)}>
         {t('cat.addPanel')}
       </button>
 
@@ -86,11 +98,12 @@ export function Catalog() {
       <DebugTweaks />
 
       <div className="divider" />
-      <button className="btn full" onClick={loadDemo} title={t('cat.demoTitle')}>
+      <button className="btn full" data-testid="cat-demo" onClick={loadDemo} title={t('cat.demoTitle')}>
         {t('cat.demo')}
       </button>
       <button
         className="btn danger full"
+        data-testid="cat-clear"
         onClick={() => {
           clearAll();
           setMessage(t('cat.cleared'));

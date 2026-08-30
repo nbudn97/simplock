@@ -7,7 +7,7 @@ import { useT } from '../i18n';
 
 /** Числовое поле с локальным вводом: значение применяется на blur/Enter,
  *  а не перезаписывается округлённым при каждом рендере. */
-function SizeField({ value, min, onApply }: { value: number; min: number; onApply: (v: number) => void }) {
+function SizeField({ value, min, onApply, testId }: { value: number; min: number; onApply: (v: number) => void; testId?: string }) {
   const [draft, setDraft] = useState(String(value));
   useEffect(() => setDraft(String(value)), [value]);
   const apply = () => {
@@ -20,6 +20,7 @@ function SizeField({ value, min, onApply }: { value: number; min: number; onAppl
       type="number"
       value={draft}
       min={min}
+      data-testid={testId}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={apply}
       onKeyDown={(e) => {
@@ -64,11 +65,11 @@ export function Inspector() {
         <h3>{t('insp.panel', { id: p.id })}</h3>
         <div className="field">
           <label>{t('insp.length')}</label>
-          <SizeField value={p.actual.length} min={80} onApply={(v) => resizePanel(p.id, v, p.actual.width)} />
+          <SizeField value={p.actual.length} min={80} testId="insp-length" onApply={(v) => resizePanel(p.id, v, p.actual.width)} />
         </div>
         <div className="field">
           <label>{t('insp.width')}</label>
-          <SizeField value={p.actual.width} min={80} onApply={(v) => resizePanel(p.id, p.actual.length, v)} />
+          <SizeField value={p.actual.width} min={80} testId="insp-width" onApply={(v) => resizePanel(p.id, p.actual.length, v)} />
         </div>
         <div className="hint hint-box">
           {t('insp.visible', { w: Math.round(vis.length), h: Math.round(vis.width) })}
@@ -90,11 +91,12 @@ export function Inspector() {
           </div>
           <div className="hint">{productMode ? t('insp.rotateProductHint') : t('insp.rotateHint')}</div>
         </div>
-        <button className="btn full" onClick={() => duplicatePanel(p.id)} title="Ctrl+D">
+        <button className="btn full" data-testid="insp-duplicate" onClick={() => duplicatePanel(p.id)} title="Ctrl+D">
           {t('insp.duplicate')}
         </button>
         <button
           className="btn danger full"
+          data-testid="insp-delete"
           onClick={() =>
             askConfirm(
               t('insp.deleteTitle'),

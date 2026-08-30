@@ -39,6 +39,7 @@ export function SceneTree() {
               <li key={id}>
                 <button
                   className={`tree-row ${selection?.type === 'panel' && selection.id === id ? 'active' : ''}`}
+                  data-testid={`tree-panel-${id}`}
                   onClick={() => select({ type: 'panel', id })}
                 >
                   <span className="tree-icon">▤</span>

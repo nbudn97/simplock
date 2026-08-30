@@ -7,6 +7,10 @@ export default defineConfig({
   // локальный dev/build — с базовым '/' по умолчанию
   base: (process.env.VITE_BASE as string | undefined) ?? '/',
   plugins: [react()],
+  test: {
+    // e2e/*.spec.ts — Playwright, не vitest
+    exclude: ['**/node_modules/**', '**/dist/**', '**/e2e/**'],
+  },
   build: {
     // сам three.js в minify ~780 кБ — чанк намеренный (ленивый, кэшируемый),
     // предупреждение о размере относится только к нему

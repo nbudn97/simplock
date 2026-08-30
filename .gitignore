@@ -14,6 +14,9 @@ Thumbs.db
 .vscode/
 coverage/
 htmlcov/
+test-results/
+playwright-report/
+blob-report/
 
 # живая база изделий: в git лежит только стартовый library.seed.json
 apps/backend/data/library.json

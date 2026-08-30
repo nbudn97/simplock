@@ -36,6 +36,7 @@ export function RightPanel() {
           <button
             key={tab.key}
             className={rightTab === tab.key ? 'tab on' : 'tab'}
+            data-testid={`tab-${tab.key}`}
             onClick={() => setRightTab(tab.key)}
           >
             {t(tab.label)}
