@@ -134,9 +134,10 @@ describe('resizeProductAxis — редактируемые габаритные 
     const after265 = useScene.getState().panels['p265'];
     const after228 = useScene.getState().panels['p228'];
     // единый коэффициент растяжимой части: обе панели выросли в одной пропорции
+    // (допуск 1e-5: размеры округляются до 0.001 мм — §74)
     const r265 = after265.actual.length / 600;
     const r228 = after228.actual.length / 400;
-    expect(r265).toBeCloseTo(r228, 9);
+    expect(r265).toBeCloseTo(r228, 5);
     // коэффициент больше «наивного» target/extent (жёсткие зазоры не тянутся)
     expect(r265).toBeGreaterThan((exX + 300) / exX);
     // p190 — вертикальная стенка, thk ∥ X: толщина остаётся 16, длина (∥ Y) не меняется
@@ -166,6 +167,34 @@ describe('resizeProductAxis — редактируемые габаритные 
     const jointsBefore = JSON.parse(JSON.stringify(useScene.getState().joints)) as Record<string, Joint>;
     useScene.getState().resizeProductAxis('Y', exY + 150);
     expect(extent('Y')).toBeCloseTo(exY + 150, 0);
+    assertBindingsIntact(jointsBefore);
+  });
+
+  it('Стеллаж 3х2: глубина Z 300→400 — панели по ширине ровно 400 (без шума float)', () => {
+    load('Стеллаж 3х2');
+    const st = useScene.getState();
+    // панели с шириной вдоль Z (экстент модели по Z ≈ 300)
+    const wideIds = Object.entries(st.panels)
+      .filter(([, p]) => {
+        const ax = p.rotation;
+        // wid ∥ Z — упрощённо по результату масштабирования: у модели все
+        // широкие панели 300; проверим по факту после ресайза
+        return Math.abs(p.actual.width - 300) < 1e-6;
+      })
+      .map(([id]) => id);
+    expect(wideIds.length).toBeGreaterThan(5);
+
+    const exZ = extent('Z');
+    expect(exZ).toBeCloseTo(300, 0);
+    const jointsBefore = JSON.parse(JSON.stringify(st.joints)) as Record<string, Joint>;
+    useScene.getState().resizeProductAxis('Z', 400);
+
+    expect(extent('Z')).toBeCloseTo(400, 0);
+    for (const id of wideIds) {
+      expect(useScene.getState().panels[id].actual.width, `ширина ${id} без float-шума`).toBe(400);
+    }
+    // толщина 16 не тронута
+    for (const p of Object.values(useScene.getState().panels)) expect(p.thickness).toBe(16);
     assertBindingsIntact(jointsBefore);
   });
 

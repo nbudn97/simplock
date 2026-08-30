@@ -454,6 +454,10 @@ export function productCenter(panels: Record<string, Panel>): V3 {
   return v3((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2);
 }
 
+/** округление до 0.001 мм: гасит шум плавающей точки масштабирования
+ *  (300×f может дать 399.99999999999983 — инспектор показывал бы «мусор») */
+const r3 = (x: number) => Math.round(x * 1000) / 1000;
+
 /**
  * Один проход масштабирования изделия по мировой оси (общее правило §73):
  * - каждая панель: размер вдоль оси (len/wid; ТОЛЩИНА 16 вдоль оси не меняется)
@@ -491,12 +495,12 @@ function scaleOnce(
   for (const [id, p] of Object.entries(panels)) {
     const a = axisAlong(panelAxes(p), dir);
     let { length, width } = p.actual;
-    if (a === 'len') length *= f;
-    else if (a === 'wid') width *= f;
+    if (a === 'len') length = r3(length * f);
+    else if (a === 'wid') width = r3(width * f);
     scaled[id] = {
       ...p,
       actual: { length, width },
-      position: { ...p.position, [key]: center + (coord(p.position) - center) * f },
+      position: { ...p.position, [key]: r3(center + (coord(p.position) - center) * f) },
     };
   }
 
@@ -564,9 +568,13 @@ export function scaleProductAxis(
     const sh: V3 = { x: 0, y: 0, z: 0 };
     sh[key] = delta;
     const shiftedPanels: Record<string, Panel> = {};
-    for (const [id, p] of Object.entries(result.panels)) shiftedPanels[id] = { ...p, position: add(p.position, sh) };
+    for (const [id, p] of Object.entries(result.panels)) {
+      shiftedPanels[id] = { ...p, position: { ...p.position, [key]: r3(p.position[key] + sh[key]) } };
+    }
     const shiftedJoints: Record<string, Joint> = {};
-    for (const [id, j] of Object.entries(result.joints)) shiftedJoints[id] = { ...j, position: add(j.position, sh) };
+    for (const [id, j] of Object.entries(result.joints)) {
+      shiftedJoints[id] = { ...j, position: { ...j.position, [key]: r3(j.position[key] + sh[key]) } };
+    }
     result = { panels: shiftedPanels, joints: shiftedJoints };
   }
   return result;
