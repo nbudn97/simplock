@@ -140,22 +140,25 @@ describe('validateScene', () => {
     expect(issues2.some((i) => i.kind === 'dangling-ref' && i.level === 'error')).toBe(true);
   });
 
-  it('стык на одном крепеже (полка + L + стенка в свободном пазу) — warn', () => {
+  it('панель на одном крепеже (полка + L + стенка в свободном пазу) — warn на обе панели', () => {
     const s = useScene.getState();
     const shelfId = s.addPanel(500, 400);
     s.mountJoint('L', shelfId, 1);
     const wallId = s.addPanel(400, 400); // вставляется в свободный паз L
     const st = useScene.getState();
     expect(Object.keys(st.joints).length).toBe(1);
-    const issues = validateScene(st.panels, st.joints);
-    expect(issues).toHaveLength(1);
-    expect(issues[0]).toMatchObject({
-      level: 'warn',
-      kind: 'single-joint-junction',
-      target: { type: 'joint', id: Object.keys(st.joints)[0] },
-    });
-    expect(issues[0].message).toContain(shelfId);
-    expect(issues[0].message).toContain(wallId);
+    const issues = validateScene(st.panels, st.joints).filter((i) => i.kind === 'single-joint-junction');
+    // панель не должна висеть на одном уголке: предупреждение на каждую из двух
+    expect(issues).toHaveLength(2);
+    const jid = Object.keys(st.joints)[0];
+    for (const iss of issues) {
+      expect(iss).toMatchObject({ level: 'warn', kind: 'single-joint-junction', target: { type: 'joint', id: jid } });
+      expect(iss.message).toContain('Панель');
+    }
+    expect(issues.map((i) => i.message)).toEqual([
+      `Панель ${shelfId} держится на одном крепеже — добавьте второй`,
+      `Панель ${wallId} держится на одном крепеже — добавьте второй`,
+    ]);
   });
 
   it('тот же стык на паре крепежей одного ребра — предупреждения нет', () => {
@@ -185,6 +188,20 @@ describe('validateScene', () => {
       const st = useScene.getState();
       expect(validateScene(st.panels, st.joints).map((i) => i.message), name).toEqual([]);
     }
+  });
+
+  it('Test2 из библиотеки: пара T с разными хостами (j280 на p265, j281 на p228) держит p190 двумя крепежами — без ложных предупреждений', () => {
+    // фикстура = снимок библиотеки; Test2 — регрессия §72: пара-счёт дробил один
+    // физический стык (кромка p190 у зазора p265↔p228) на две «одиночные» пары
+    const libPath = ['src/__fixtures__/library.fixture.json', '__fixtures__/library.fixture.json'].find(existsSync);
+    const lib = JSON.parse(readFileSync(libPath!, 'utf-8')) as { name: string; panels: unknown[]; joints: unknown[] }[];
+    const item = lib.find((x) => x.name === 'Test2');
+    expect(item, 'Test2 в фикстуре').toBeDefined();
+    useScene.getState().loadFromFile({ panels: item!.panels, joints: item!.joints } as never);
+    const st = useScene.getState();
+    // кромка p190 держится двумя T (j280.S + j281.S), стык p265↔p228 — тоже двумя
+    const issues = validateScene(st.panels, st.joints);
+    expect(issues).toEqual([]);
   });
 
   it('стенка между полками: верхний торец в подвесном крепеже под верхней полкой — НЕ конфликт', () => {

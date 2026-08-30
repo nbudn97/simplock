@@ -258,7 +258,7 @@ const ru = {
   'val.danglingJoint': 'Крепеж {id} висит на несуществующей панели {host}',
   'val.danglingSlot': 'Паз {slot} крепежа {id} держит несуществующую панель {panel}',
   'val.floating': 'Панель {id} не соединена крепежами ни с одной панелью',
-  'val.singleJunction': 'Стык {junction} держится на одном крепеже — добавьте второй',
+  'val.singleJoint': 'Панель {panel} держится на одном крепеже — добавьте второй',
   'val.seatConflict': 'Конфликтная посадка панели {panel}: она не может сидеть на упорах крепежей {joints}',
 
   // --- шаги сборки ---
@@ -507,7 +507,7 @@ const en: Dict = {
   'val.danglingJoint': 'Fastener {id} hangs on a missing panel {host}',
   'val.danglingSlot': 'Slot {slot} of fastener {id} holds a missing panel {panel}',
   'val.floating': 'Panel {id} is not connected to any panel with fasteners',
-  'val.singleJunction': 'Junction {junction} is held by a single fastener — add a second one',
+  'val.singleJoint': 'Panel {panel} is held by a single fastener — add a second one',
   'val.seatConflict': 'Seat conflict of panel {panel}: it cannot sit on the stops of fasteners {joints}',
 
   'asmStep.install': 'Install panel {id} ({size}).',

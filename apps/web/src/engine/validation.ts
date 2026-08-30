@@ -114,34 +114,49 @@ export function validateScene(panels: Record<string, Panel>, joints: Record<stri
     }
   }
 
-  // Стык на одном крепеже (HISTORY §48–49): неупорядоченная пара хост↔гость
-  // должна держаться минимум двумя крепежами, разнесёнными по поверхности
-  // контакта — иначе борт держится на одном уголке и вращается вокруг него.
-  // Это не «крепёж без гостей» (см. шапку): там свободный паз — незаконченный
-  // шаг сборки, здесь стык уже собран, но слабый.
-  const junctions = new Map<string, string[]>();
+  // Стык на одном крепеже (HISTORY §48–49, §72): панель в собранной сцене должна
+  // держаться МИНИМУМ двумя крепежами — иначе борт висит на одном уголке и
+  // вращается вокруг него. Считаем по ПАНЕЛИ, а не по парам хост↔гость: у пары
+  // крепежей одного стыка хозяева могут различаться (T на разных торцах
+  // зазора, как j280/j281 «Test2»), и тогда пара-счёт дробит один физический
+  // стык на две «одиночные» пары — ложные «добавьте второй». Захват панели —
+  // крепёж, висящий на её ребре (хост) или держащий её пазом (гость); дубли
+  // (один крепёж — несколько пазов) схлопываются во множество.
+  // Проверяются только панели, участвующие в СОБРАННОМ стыке (гость хотя бы
+  // одного паза с живой панелью): хост с одними свободными пазами — незаконченный
+  // шаг сборки, «крепёж без гостей» намеренно не предупреждает (см. шапку).
+  const grips = new Map<string, string[]>();
+  const assembled = new Set<string>();
+  const grip = (pid: string, jid: string) => {
+    const arr = grips.get(pid) ?? [];
+    if (!arr.includes(jid)) arr.push(jid);
+    grips.set(pid, arr);
+  };
   for (const j of Object.values(joints)) {
     const hostId = j.hostEdgeKey.split(':')[0];
     if (!panels[hostId]) continue;
-    for (const [sid, sl] of Object.entries(j.slots)) {
-      if (sid === JOINT_DEFS[j.type].hostSlotId || !sl.occupiedBy) continue;
+    grip(hostId, j.id);
+    let hostAssembled = false;
+    for (const sl of Object.values(j.slots)) {
+      if (!sl.occupiedBy) continue;
       const guestId = sl.occupiedBy.panelId;
       if (guestId === hostId || !panels[guestId]) continue;
-      const key = [hostId, guestId].sort().join('↔');
-      const held = junctions.get(key) ?? [];
-      if (!held.includes(j.id)) held.push(j.id);
-      junctions.set(key, held);
+      grip(guestId, j.id);
+      assembled.add(guestId);
+      hostAssembled = true;
     }
+    if (hostAssembled) assembled.add(hostId);
   }
-  for (const [key, held] of junctions) {
+  for (const [pid, held] of grips) {
+    if (!assembled.has(pid)) continue;
     if (held.length !== 1) continue;
     issues.push({
       level: 'warn',
       kind: 'single-joint-junction',
       target: { type: 'joint', id: held[0] },
-      message: `Стык ${key} держится на одном крепеже — добавьте второй`,
-      messageKey: 'val.singleJunction',
-      params: { junction: key },
+      message: `Панель ${pid} держится на одном крепеже — добавьте второй`,
+      messageKey: 'val.singleJoint',
+      params: { panel: pid },
     });
   }
 
