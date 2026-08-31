@@ -1,6 +1,6 @@
 import type { EdgeKey, Joint, JointType, Panel, PlaneName, Quat, SlotDef, SnapCandidate, V3 } from './types';
 import { JOINT_DEFS, SNAP_THRESHOLD, CUBE_GAP } from './constants';
-import { add, clamp, cross, dist, dot, isParallel, mulS, neg, norm, quatDot, quatFromBasis, quantize, sub, closestPointOnSeg, v3 } from './math';
+import { add, clamp, cross, dist, dot, isParallel, mulS, neg, norm, quatDot, quatFromBasis, sub, closestPointOnSeg, v3 } from './math';
 import { panelEdges, panelAxes, edgeKey, panelContains } from './panelGeometry';
 import { worldSlots, slotNormal } from './joints';
 import type { EdgeGeom } from './panelGeometry';
@@ -198,15 +198,15 @@ function overlapsGuestEdge(point: V3, eg: EdgeGeom, v: V3): boolean {
 export function findSnap(moving: Panel, others: Panel[], ctx: SnapContext): SnapCandidate | null {
   let best: SnapCandidate | null = null;
   const pe = panelEdges(moving);
-  const wP = quantize(panelAxes(moving).thk);
+  const wP = panelAxes(moving).thk;
   const halfLen = moving.actual.length / 2;
   const take = (c: SnapCandidate) => {
     if (!best || c.distance < best.distance) best = c;
   };
 
   for (const eg of [pe[1], pe[3]]) {
-    const slideP = quantize(eg.slideDir);
-    const v = quantize(eg.axis);
+    const slideP = eg.slideDir;
+    const v = eg.axis;
 
     // 1. свободный паз уже стоящего крепежа
     for (const j of Object.values(ctx.joints)) {
@@ -231,15 +231,15 @@ export function findSnap(moving: Panel, others: Panel[], ctx: SnapContext): Snap
     // 2. новый крепеж на ребре соседней панели: нормали перпендикулярны → угол (L),
     //    нормали параллельны → панели в одну линию (T)
     for (const q of others) {
-      const wQ = quantize(panelAxes(q).thk);
+      const wQ = panelAxes(q).thk;
       const type: JointType = isParallel(wQ, wP) ? 'T' : 'L';
       const def = JOINT_DEFS[type];
       const hostSlot = def.slots.find((s) => s.id === def.hostSlotId)!;
 
       for (const qg of panelEdges(q)) {
-        const u = quantize(qg.axis);
+        const u = qg.axis;
         if (!isParallel(u, v)) continue;
-        const slideQ = quantize(qg.slideDir);
+        const slideQ = qg.slideDir;
         const key = edgeKey(q.id, qg.index);
 
         // при равном расстоянии выигрывает ориентация со свободными пазами вверх
@@ -313,9 +313,8 @@ export function mountJointOnEdge(
 ): { joint: MountedJointInfo } | { error: string } {
   const qg = panelEdges(hostPanel)[hostEdge];
   const { thk: w } = panelAxes(hostPanel);
-  const qw = quantize(w);
-  const u = quantize(qg.axis);
-  const slideQ = quantize(qg.slideDir);
+  const u = qg.axis;
+  const slideQ = qg.slideDir;
   const def = JOINT_DEFS[type];
   const hostSlot = def.slots.find((s) => s.id === def.hostSlotId)!;
   let desiredT = def.footprintAlongRun / 2;
@@ -337,7 +336,7 @@ export function mountJointOnEdge(
   const pos = sub(grip, rotateLocal(rot, hostSlot.snapPoint));
   return {
     joint: {
-      type, position: pos, rotation: rot, plane: planeName(qw),
+      type, position: pos, rotation: rot, plane: planeName(w),
       hostEdgeKey: edgeKey(hostPanel.id, hostEdge), edgeT: t,
       flipReason: reason,
     },

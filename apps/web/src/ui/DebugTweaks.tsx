@@ -32,11 +32,11 @@ export function DebugTweaks() {
       <p className="hint">{t('tweak.hint')}</p>
       {TYPES.map((type) => {
         const tw = tweak[type];
-        const rotBtn = (axis: 'X' | 'Y' | 'Z', sign: 1 | -1, label: string) => (
+        const rotBtn = (axis: 'X' | 'Y' | 'Z', sign: 1 | -1, label: string, deg?: number) => (
           <button
             className="btn small"
             style={{ flex: 1, padding: '3px 4px', fontSize: 11 }}
-            onClick={() => rotateJointTweak(type, axis, sign)}
+            onClick={() => rotateJointTweak(type, axis, sign, deg)}
           >
             {label}
           </button>
@@ -66,6 +66,14 @@ export function DebugTweaks() {
               {rotBtn('Y', -1, 'Y-90')}
               {rotBtn('Z', 1, 'Z+90')}
               {rotBtn('Z', -1, 'Z-90')}
+            </div>
+            <div style={{ display: 'flex', gap: 3, margin: '4px 0' }}>
+              {rotBtn('X', 1, 'X+45', 45)}
+              {rotBtn('X', -1, 'X-45', 45)}
+              {rotBtn('Y', 1, 'Y+45', 45)}
+              {rotBtn('Y', -1, 'Y-45', 45)}
+              {rotBtn('Z', 1, 'Z+45', 45)}
+              {rotBtn('Z', -1, 'Z-45', 45)}
             </div>
             {slider('ox', 'X')}
             {slider('oy', 'Y')}

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { Joint, JointType, Panel, Prices, SnapCandidate, V3 } from '../engine/types';
 import { DEFAULT_PRICES, JOINT_DEFS, PANEL_CAP, JOINT_CAP, PANEL_THICKNESS } from '../engine/constants';
-import { qID, quatFromAxisAngle, quatMul, v3, mulS, add, sub, dot, lerp, clamp, dist, isParallel, rotateV, quantize } from '../engine/math';
+import { qID, quatFromAxisAngle, quatMul, v3, mulS, add, sub, dot, lerp, clamp, dist, isParallel, rotateV } from '../engine/math';
 import { sameOrientation, panelAxes, panelEdges, panelContains } from '../engine/panelGeometry';
 import {
   AX_X,
@@ -88,7 +88,7 @@ interface SceneState {
   select: (sel: Selection | null) => void;
   setHover: (id: string | null) => void;
   setPrices: (p: Prices) => void;
-  rotatePanel: (id: string, axis: 'X' | 'Y' | 'Z') => void;
+  rotatePanel: (id: string, axis: 'X' | 'Y' | 'Z', deg?: number) => void;
   resizePanel: (id: string, length: number, width: number) => void;
   /** ресайз с фиксированным якорем: угол {sx,sy} (локальные ±X/±Y панели) не двигается */
   resizePanelFrom: (
@@ -107,7 +107,7 @@ interface SceneState {
   /** сдвиг всего изделия (панели + крепежи) на delta */
   moveProduct: (delta: V3) => void;
   /** поворот всего изделия на 90° вокруг центра габаритной рамки */
-  rotateProduct: (axis: 'X' | 'Y' | 'Z') => void;
+  rotateProduct: (axis: 'X' | 'Y' | 'Z', deg?: number) => void;
   updateDragCandidate: (panelId: string, candidate: SnapCandidate | null) => void;
   endDrag: (panelId: string) => void;
   applySnapCandidate: (panelId: string, candidate: SnapCandidate) => void;
@@ -222,8 +222,8 @@ export const useScene = create<SceneState>((set, get) => ({
     const edge = Number(j.hostEdgeKey.split(':')[1].slice(1)) as 0 | 1 | 2 | 3;
     const qg = panelEdges(host)[edge];
     if (!qg) return;
-    const u = quantize(qg.axis);
-    const slideQ = quantize(qg.slideDir);
+    const u = qg.axis;
+    const slideQ = qg.slideDir;
     // переключаем текущую сторону (а не «ставим в -1»): иначе крепёж, уже
     // развёрнутый или созданный с flip=-1 (умный разворот §23), не вернуть обратно
     const flip = currentFlip(j, u, slideQ);
@@ -377,37 +377,93 @@ export const useScene = create<SceneState>((set, get) => ({
   setPrices: (p) => set({ prices: p }),
   setMessage: (m) => set({ message: m }),
 
-  rotatePanel: (id, axis) => {
+  rotatePanel: (id, axis, deg = 90) => {
     const s = get();
     const p = s.panels[id];
     if (!p) return;
     pushHistory();
-    const q = quatFromAxisAngle(axis === 'X' ? v3(1, 0, 0) : axis === 'Y' ? v3(0, 1, 0) : v3(0, 0, 1), 90);
-    const rotation = quatMul(p.rotation, q);
-    const oldMin = panelMinCornerZ(p);
-    const newMin = panelMinCornerZ({ ...p, rotation });
-    const position = { ...p.position, z: p.position.z + (oldMin - newMin) };
+    const q = quatFromAxisAngle(axis === 'X' ? v3(1, 0, 0) : axis === 'Y' ? v3(0, 1, 0) : v3(0, 0, 1), deg);
 
-    const jointsToRemove = new Set<string>();
-    for (const j of Object.values(s.joints)) {
-      if (j.hostEdgeKey.startsWith(`${id}:`)) jointsToRemove.add(j.id);
-      for (const slot of Object.values(j.slots)) {
-        if (slot.occupiedBy?.panelId === id) jointsToRemove.add(j.id);
+    // связная группа: панель + крепежи на рёбрах участников + их гости (рекурсивно).
+    // Жёсткое вращение одним кватернионом сохраняет все посадки внутри группы.
+    const members = new Set<string>([id]);
+    const memberJoints = new Set<string>();
+    const queue = [id];
+    while (queue.length) {
+      const pid = queue.pop()!;
+      for (const j of Object.values(s.joints)) {
+        if (!j.hostEdgeKey.startsWith(`${pid}:`) || memberJoints.has(j.id)) continue;
+        memberJoints.add(j.id);
+        for (const slot of Object.values(j.slots)) {
+          if (slot.occupiedBy && !members.has(slot.occupiedBy.panelId)) {
+            members.add(slot.occupiedBy.panelId);
+            queue.push(slot.occupiedBy.panelId);
+          }
+        }
       }
     }
-    const joints = { ...s.joints };
-    const jointsByEdge = { ...s.jointsByEdge };
-    for (const jid of jointsToRemove) {
-      const j = joints[jid];
-      delete joints[jid];
-      jointsByEdge[j.hostEdgeKey] = (jointsByEdge[j.hostEdgeKey] ?? []).filter((x) => x !== jid);
+
+    const c = p.position;
+    const rot = (v: V3) => add(c, rotateV(q, sub(v, c)));
+
+    const panels: Record<string, Panel> = {};
+    for (const pid of members) {
+      const mp = s.panels[pid];
+      panels[pid] = { ...mp, position: rot(mp.position), rotation: quatMul(q, mp.rotation) };
     }
+
+    // нижний угол поворачиваемой панели сохраняет высоту (как при повороте 90°)
+    const oldMin = panelMinCornerZ(p);
+    const newMin = panelMinCornerZ(panels[id]);
+    const dz = oldMin - newMin;
+    if (Math.abs(dz) > 1e-9) {
+      for (const pid of members) {
+        panels[pid] = { ...panels[pid], position: { ...panels[pid].position, z: panels[pid].position.z + dz } };
+      }
+    }
+
+    let joints: Record<string, Joint> = {};
+    for (const jid of memberJoints) {
+      const j = s.joints[jid];
+      joints[jid] = { ...j, position: rot(j.position), rotation: quatMul(q, j.rotation) };
+    }
+
+    // посадки группы в крепежах ВНЕ группы: сохраняем, если панель всё ещё сидит
+    // (например, хозяин уже был повёрнут под 45° и паз совпал); иначе паз освобождается.
+    // Позиционного критерия мало: повёрнутая панель может стоять на месте, но её ребро
+    // перестало быть параллельно пазу — проверяем и направление ребра-гостя.
+    let freed = 0;
+    for (const [jid, j] of Object.entries(s.joints)) {
+      if (memberJoints.has(jid)) continue;
+      const slots = { ...j.slots };
+      let changed = false;
+      for (const [sid, slot] of Object.entries(j.slots)) {
+        if (!slot.occupiedBy || !members.has(slot.occupiedBy.panelId)) continue;
+        const sd = JOINT_DEFS[j.type].slots.find((x) => x.id === sid);
+        const run = sd ? rotateLocal(j.rotation, sd.run) : null;
+        const guest = panels[slot.occupiedBy.panelId];
+        const guestEdge = panelEdges(guest)[slot.occupiedBy.edge];
+        const fits = run !== null && isParallel(guestEdge.axis, run) && isSeatedIn(j, sid, guest);
+        if (!fits) {
+          slots[sid] = { ...slot, occupiedBy: null };
+          freed++;
+          changed = true;
+        }
+      }
+      joints[jid] = changed ? { ...j, slots } : j;
+    }
+
+    // устраняем дрейф float: крепежи снова на своих рёбрах
+    for (const pid of members) {
+      const r = resyncJoints(joints, panels, pid);
+      if (r) joints = r;
+    }
+
     set({
-      panels: { ...s.panels, [id]: { ...p, rotation, position } },
+      panels,
       joints,
-      jointsByEdge,
       version: s.version + 1,
-      message: jointsToRemove.size ? t('msg.panelRotatedJoints') : t('msg.panelRotated'),
+      message: freed ? t('msg.panelRotatedFreed', { n: freed }) : t('msg.panelRotated'),
     });
   },
 
@@ -806,12 +862,12 @@ export const useScene = create<SceneState>((set, get) => ({
     set({ panels, joints, version: s.version + 1 });
   },
 
-  rotateProduct: (axis) => {
+  rotateProduct: (axis, deg = 90) => {
     const s = get();
     const ids = Object.keys(s.panels);
     if (!ids.length) return;
     pushHistory();
-    const q = quatFromAxisAngle(axis === 'X' ? v3(1, 0, 0) : axis === 'Y' ? v3(0, 1, 0) : v3(0, 0, 1), 90);
+    const q = quatFromAxisAngle(axis === 'X' ? v3(1, 0, 0) : axis === 'Y' ? v3(0, 1, 0) : v3(0, 0, 1), deg);
     const c = productCenter(s.panels);
 
     const panels: Record<string, Panel> = {};

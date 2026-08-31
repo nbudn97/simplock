@@ -8,6 +8,9 @@ export default defineConfig({
   // SwiftShader-браузеры грузят CPU: >4 параллельных локально дают таймауты.
   // На CI — дефолт (половина ядер) + retries ниже.
   workers: process.env.CI ? undefined : 4,
+  // тяжёлые WebGL-страницы под 4 параллельными браузерами на слабых машинах
+  // выходят за дефолтные 30 с (наблюдали до 48 с) — даём запас
+  timeout: 60_000,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',

@@ -137,8 +137,9 @@ export default function App() {
       }
       if (e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К') {
         if (s.selection?.type === 'panel') {
-          if (useUi.getState().productMode) s.rotateProduct('Z');
-          else s.rotatePanel(s.selection.id, 'Z');
+          const deg = e.shiftKey ? 45 : 90;
+          if (useUi.getState().productMode) s.rotateProduct('Z', deg);
+          else s.rotatePanel(s.selection.id, 'Z', deg);
         }
       }
       if (e.key === 'f' || e.key === 'F' || e.key === 'а' || e.key === 'А') {

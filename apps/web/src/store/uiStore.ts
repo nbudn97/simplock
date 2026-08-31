@@ -176,7 +176,7 @@ interface UiState {
   setSpecOpen: (b: boolean) => void;
   setTweaksOpen: (b: boolean) => void;
   setJointTweak: (type: JointType, patch: Partial<JointTweak>) => void;
-  rotateJointTweak: (type: JointType, axis: 'X' | 'Y' | 'Z', sign: 1 | -1) => void;
+  rotateJointTweak: (type: JointType, axis: 'X' | 'Y' | 'Z', sign: 1 | -1, deg?: number) => void;
   resetJointTweak: (type: JointType) => void;
   askConfirm: (title: string, text: string, onConfirm: () => void, confirmLabel?: string) => void;
   closeConfirm: () => void;
@@ -275,12 +275,12 @@ export const useUi = create<UiState>((set, get) => ({
     localStorage.setItem(TWEAK_KEY, JSON.stringify(next));
   },
 
-  rotateJointTweak: (type, axis, sign) => {
+  rotateJointTweak: (type, axis, sign, deg = 90) => {
     const t = get().jointTweak[type];
     const DEG = Math.PI / 180;
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(t.rx * DEG, t.ry * DEG, t.rz * DEG, 'XYZ'));
     const axisVec = axis === 'X' ? new THREE.Vector3(1, 0, 0) : axis === 'Y' ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
-    const r = new THREE.Quaternion().setFromAxisAngle(axisVec, sign * Math.PI / 2);
+    const r = new THREE.Quaternion().setFromAxisAngle(axisVec, sign * deg * DEG);
     q.premultiply(r);
     const e = new THREE.Euler().setFromQuaternion(q, 'XYZ');
     const next = {

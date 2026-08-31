@@ -89,6 +89,17 @@ export function Inspector() {
               Z 90°
             </button>
           </div>
+          <div className="btn-row" style={{ marginTop: 4 }}>
+            <button className="btn small" onClick={() => (productMode ? rotateProduct('X', 45) : rotatePanel(p.id, 'X', 45))}>
+              X 45°
+            </button>
+            <button className="btn small" onClick={() => (productMode ? rotateProduct('Y', 45) : rotatePanel(p.id, 'Y', 45))}>
+              Y 45°
+            </button>
+            <button className="btn small" onClick={() => (productMode ? rotateProduct('Z', 45) : rotatePanel(p.id, 'Z', 45))}>
+              Z 45°
+            </button>
+          </div>
           <div className="hint">{productMode ? t('insp.rotateProductHint') : t('insp.rotateHint')}</div>
         </div>
         <button className="btn full" data-testid="insp-duplicate" onClick={() => duplicatePanel(p.id)} title="Ctrl+D">
