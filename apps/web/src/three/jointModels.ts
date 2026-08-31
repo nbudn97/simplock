@@ -26,7 +26,9 @@ function normalizationFor(type: JointType): THREE.Matrix4 {
 
 async function loadOne(type: JointType): Promise<THREE.BufferGeometry | null> {
   try {
-    const gltf = await new GLTFLoader().loadAsync(`/models/${type}.glb`);
+    // BASE_URL = '/' локально и '/simplock/' на GitHub Pages (pages.yml): без него
+    // модели на демо ищутся в корне домена и 404 → крепежи падают на заглушки
+    const gltf = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${type}.glb`);
     gltf.scene.updateMatrixWorld(true);
     const geos: THREE.BufferGeometry[] = [];
     gltf.scene.traverse((o) => {
