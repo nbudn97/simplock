@@ -228,7 +228,7 @@ export function ShortcutsModal() {
   if (!ui.shortcutsOpen) return null;
   const list = lang === 'en' ? SHORTCUTS_EN : SHORTCUTS;
   return (
-    <div className="modal-backdrop" onClick={() => ui.setShortcutsOpen(false)}>
+    <div className="modal-backdrop" data-testid="shortcuts-modal" onClick={() => ui.setShortcutsOpen(false)}>
       <div className="modal shortcuts-modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <h3>{t('shortcuts.title')}</h3>
@@ -249,6 +249,18 @@ export function ShortcutsModal() {
         <p className="hint" style={{ marginTop: 10 }}>
           {t('shortcuts.hint')}
         </p>
+        <div className="modal-actions" style={{ marginTop: 12 }}>
+          <button
+            className="btn primary"
+            data-testid="shortcuts-tour"
+            onClick={() => {
+              ui.setShortcutsOpen(false);
+              ui.startTour();
+            }}
+          >
+            {t('tour.restart')}
+          </button>
+        </div>
       </div>
     </div>
   );

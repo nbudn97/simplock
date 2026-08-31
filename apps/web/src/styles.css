@@ -65,6 +65,7 @@
   --z-dropdown: 30;
   --z-modal: 40;
   --z-toast: 50;
+  --z-tour: 80;
 }
 
 /* --- A2: тёмная тема --- */
@@ -1082,4 +1083,124 @@ ol.steps li {
   .brand-sub {
     display: none;
   }
+}
+
+/* --- онбординг: тур по конструктору --- */
+
+.tour-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-tour);
+  /* клики сквозь «дырку» спотлайта доходят до цели */
+  pointer-events: none;
+}
+
+.tour-tooltip {
+  position: fixed;
+  z-index: calc(var(--z-tour) + 1);
+  width: 420px;
+  max-width: min(92vw, 420px);
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  border-top: 4px solid;
+  border-image: linear-gradient(90deg, var(--brand-2), var(--brand)) 1;
+  box-shadow: var(--shadow-md);
+  padding: 14px 16px 12px;
+  animation: tour-in 300ms ease-out;
+}
+
+.tour-tooltip h3 {
+  margin: 0 0 6px;
+  font-size: var(--fs-lg);
+  color: var(--ink);
+}
+
+.tour-tooltip p {
+  margin: 0 0 12px;
+  font-size: var(--fs-md);
+  color: var(--ink-soft);
+  line-height: var(--lh);
+}
+
+.tour-progress-track {
+  height: 4px;
+  background: var(--bg-inset);
+  border-radius: 2px;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.tour-progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--brand-2), var(--brand));
+  border-radius: 2px;
+  transition: width 300ms ease;
+}
+
+.tour-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.tour-counter {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.tour-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.tour-arrow {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: var(--surface);
+  transform: rotate(45deg);
+}
+
+.tour-arrow-top {
+  top: -6px;
+  left: 50%;
+  margin-left: -6px;
+}
+
+.tour-arrow-bottom {
+  bottom: -6px;
+  left: 50%;
+  margin-left: -6px;
+}
+
+.tour-arrow-left {
+  left: -6px;
+  top: 50%;
+  margin-top: -6px;
+}
+
+.tour-arrow-right {
+  right: -6px;
+  top: 50%;
+  margin-top: -6px;
+}
+
+@keyframes tour-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--tour-from-x, 0), var(--tour-from-y, 0)) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+/* дропдаун меню «Файл» поверх скрима тура: клик сквозь дырку открывает меню читаемо */
+body.tour-active .history-dropdown {
+  z-index: calc(var(--z-tour) + 1);
 }

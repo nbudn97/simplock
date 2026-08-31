@@ -40,7 +40,12 @@ export function Catalog() {
           onChange={(e) => setWidth(+e.target.value)}
         />
       </div>
-      <button className="btn primary" data-testid="cat-add" onClick={() => addPanel(length, width)}>
+      <button
+        className="btn primary"
+        data-testid="cat-add"
+        data-tour="add-panel-button"
+        onClick={() => addPanel(length, width)}
+      >
         {t('cat.addPanel')}
       </button>
 
@@ -98,7 +103,13 @@ export function Catalog() {
       <DebugTweaks />
 
       <div className="divider" />
-      <button className="btn full" data-testid="cat-demo" onClick={loadDemo} title={t('cat.demoTitle')}>
+      <button
+        className="btn full"
+        data-testid="cat-demo"
+        data-tour="demo-section"
+        onClick={loadDemo}
+        title={t('cat.demoTitle')}
+      >
         {t('cat.demo')}
       </button>
       <button

@@ -17,6 +17,7 @@ htmlcov/
 test-results/
 playwright-report/
 blob-report/
+.zcode/
 
 # живая база изделий: в git лежит только стартовый library.seed.json
 apps/backend/data/library.json

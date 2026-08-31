@@ -23,7 +23,7 @@ export function CostPanel() {
     });
 
   return (
-    <div className="panel">
+    <div className="panel" data-tour="calculator">
       <h3>{t('cost.title')}</h3>
       <table className="cost">
         <tbody>

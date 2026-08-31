@@ -238,16 +238,23 @@ export function Toolbar() {
         <button
           className="btn primary"
           data-testid="tb-cutlist"
+          data-tour="export-menu"
           onClick={generateCutlist}
           title={t('toolbar.cutlist')}
         >
           {t('toolbar.cutlistBtn')}
         </button>
-        <button className="btn primary" onClick={generateInstructions} title={t('toolbar.instructions')}>
+        <button
+          className="btn primary"
+          data-tour="export-menu"
+          onClick={generateInstructions}
+          title={t('toolbar.instructions')}
+        >
           {t('toolbar.instructionsBtn')}
         </button>
         <button
           className="btn primary"
+          data-tour="export-menu"
           onClick={() => {
             if (!Object.keys(panels).length) {
               setMessage(t('toolbar.specEmpty'));
@@ -271,7 +278,11 @@ export function Toolbar() {
         <span className="toolbar-sep" />
 
         <div className="history-wrap">
-          <button className="btn" onClick={() => setFileMenuOpen(!fileMenuOpen)}>
+          <button
+            className="btn"
+            data-tour="library-button"
+            onClick={() => setFileMenuOpen(!fileMenuOpen)}
+          >
             {t('toolbar.file')} ▾
           </button>
           {fileMenuOpen && (

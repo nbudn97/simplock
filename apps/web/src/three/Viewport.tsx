@@ -103,7 +103,7 @@ export function Viewport() {
   })();
 
   return (
-    <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
+    <div style={{ position: 'relative', flex: 1, minWidth: 0 }} data-tour="canvas-3d">
       <Canvas
         shadows
         camera={{ position: [1400, 1100, -1400], fov: 45, near: 10, far: 20000 }}
@@ -189,11 +189,18 @@ export function Viewport() {
               <button className="btn" onClick={() => useUi.getState().setLibraryOpen(true)}>
                 {t('toolbar.library')}
               </button>
+              <button
+                className="btn"
+                data-testid="empty-tour"
+                onClick={() => useUi.getState().startTour()}
+              >
+                {t('vp.tourBtn')}
+              </button>
             </div>
           </div>
         </div>
       )}
-      <div className="cam-buttons">
+      <div className="cam-buttons" data-tour="view-controls">
         <button className="btn small" onClick={() => requestCamera({ kind: 'preset', view: 'iso' })} title={t('vp.iso')}>
           {t('vp.isoBtn')}
         </button>

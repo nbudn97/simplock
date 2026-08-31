@@ -6,8 +6,9 @@ import { RightPanel } from './ui/RightPanel';
 import { CutlistModal, InstructionsModal, ConfirmModal, ShortcutsModal, RecoveryModal } from './ui/Modals';
 import { SpecModal } from './ui/SpecModal';
 import { LibraryModal } from './ui/LibraryModal';
+import { OnboardingTour } from './ui/OnboardingTour';
 import { useScene } from './store/sceneStore';
-import { useUi } from './store/uiStore';
+import { useUi, hasSeenTour } from './store/uiStore';
 import { t, useT } from './i18n';
 
 // module-level t для обработчиков вне React-рендера: читает язык из стора в
@@ -53,6 +54,17 @@ export default function App() {
     return () => clearTimeout(t);
   }, [message, setMessage]);
 
+  // автостарт тура для новых пользователей: флаг не стоит и нет сеанса на восстановление
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const ui = useUi.getState();
+      if (!ui.tourOpen && !hasSeenTour() && !ui.recovery && !navigator.webdriver) {
+        ui.startTour();
+      }
+    }, 600);
+    return () => clearTimeout(t);
+  }, []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -86,6 +98,11 @@ export default function App() {
       }
       if (e.key === 'Escape') {
         const ui = useUi.getState();
+        // тур закрывается раньше остального (Esc — пропустить)
+        if (ui.tourOpen) {
+          ui.skipTour();
+          return;
+        }
         // сначала закрываем шпаргалку, затем режим установки крепежа
         if (ui.shortcutsOpen) {
           ui.setShortcutsOpen(false);
@@ -161,6 +178,7 @@ export default function App() {
         <LibraryModal />
         <ShortcutsModal />
         <ConfirmModal />
+        <OnboardingTour />
       </div>
     </ErrorBoundary>
   );

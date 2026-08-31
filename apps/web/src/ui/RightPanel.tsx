@@ -37,6 +37,7 @@ export function RightPanel() {
             key={tab.key}
             className={rightTab === tab.key ? 'tab on' : 'tab'}
             data-testid={`tab-${tab.key}`}
+            data-tour={tab.key === 'object' ? 'dimensions-panel' : undefined}
             onClick={() => setRightTab(tab.key)}
           >
             {t(tab.label)}

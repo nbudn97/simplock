@@ -57,6 +57,16 @@ const DIMS_KEY = 'dims-visible';
 const SLOTS_KEY = 'slots-visible';
 const THEME_KEY = 'ui-theme';
 const LANG_KEY = 'ui-lang';
+export const TOUR_KEY = 'simplock-tour-seen-v1';
+
+/** Тур уже был пройден/пропущен (localStorage-флаг автозапуска). */
+export function hasSeenTour(): boolean {
+  try {
+    return localStorage.getItem(TOUR_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 // ключ автосейва сцены (main.tsx пишет, RecoveryModal предлагает восстановление)
 export const AUTOSAVE_KEY = 'furniture-scene-v1';
@@ -182,6 +192,11 @@ interface UiState {
   setLibraryLoading: (b: boolean) => void;
   setLibraryError: (e: string | null) => void;
   setProductMode: (b: boolean) => void;
+  tourOpen: boolean;
+  setTourOpen: (b: boolean) => void;
+  startTour: () => void;
+  finishTour: () => void;
+  skipTour: () => void;
 }
 
 export const useUi = create<UiState>((set, get) => ({
@@ -354,6 +369,26 @@ export const useUi = create<UiState>((set, get) => ({
   setLibraryError: (e) => set({ libraryError: e, libraryLoading: false }),
 
   setProductMode: (b) => set({ productMode: b }),
+
+  tourOpen: false,
+  setTourOpen: (b) => set({ tourOpen: b }),
+  startTour: () => set({ tourOpen: true }),
+  finishTour: () => {
+    set({ tourOpen: false });
+    try {
+      localStorage.setItem(TOUR_KEY, '1');
+    } catch {
+      // ignore
+    }
+  },
+  skipTour: () => {
+    set({ tourOpen: false });
+    try {
+      localStorage.setItem(TOUR_KEY, '1');
+    } catch {
+      // ignore
+    }
+  },
 }));
 
 // тема применяется до первого рендера — без вспышки светлой темы;
